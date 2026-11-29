@@ -1,0 +1,1757 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PokéType Mastery — Gen 9 Type Effectiveness Quiz</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.25s ease-out forwards',
+                        'slide-up': 'slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { opacity: '0', transform: 'translateY(10px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #0b0f19;
+            background-image:
+                radial-gradient(at 0% 0%, rgba(239, 68, 68, 0.13) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(59, 130, 246, 0.13) 0px, transparent 50%);
+            min-height: 100vh;
+        }
+
+        .pokedex-card {
+            background: rgba(17, 24, 39, 0.88);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
+        }
+
+        .type-badge {
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 12px rgba(0, 0, 0, 0.35);
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="text-slate-100 antialiased selection:bg-rose-500 selection:text-white flex flex-col justify-between">
+
+    <!-- Top Pokédex Navigation Bar -->
+    <header class="w-full border-b border-slate-800/80 bg-slate-900/75 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <!-- Brand / Logo -->
+            <div class="flex items-center gap-3 cursor-pointer shrink-0" onclick="returnToMenu()">
+                <div class="flex items-center gap-1.5">
+                    <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-sky-600 to-cyan-300 border-2 border-white shadow-md shadow-cyan-500/30 flex items-center justify-center">
+                        <div class="w-2 h-2 rounded-full bg-white/85 -translate-x-0.5 -translate-y-0.5"></div>
+                    </div>
+                    <div class="w-2.5 h-2.5 rounded-full bg-rose-500 border border-rose-300/50"></div>
+                    <div class="w-2.5 h-2.5 rounded-full bg-amber-400 border border-amber-200/50"></div>
+                    <div class="w-2.5 h-2.5 rounded-full bg-emerald-400 border border-emerald-200/50"></div>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-base sm:text-lg tracking-tight text-white leading-none">
+                        PokéType <span class="text-rose-500">Mastery</span>
+                    </h1>
+                    <p id="header-subtitle" class="text-[11px] text-slate-400 font-medium mt-0.5">
+                        Gen 9 • All 18 Types
+                    </p>
+                </div>
+            </div>
+
+            <!-- Right Controls: Language Switcher + Type Chart + Menu -->
+            <div class="flex items-center gap-2">
+                <!-- Prominent EN / CZ Language Switcher Pill -->
+                <div role="group" aria-label="Language Switcher" class="inline-flex items-center p-0.5 rounded-xl bg-slate-950/90 border border-slate-700/90 shadow-inner">
+                    <button id="lang-btn-en" type="button" onclick="setLanguage('en')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all cursor-pointer">
+                        EN
+                    </button>
+                    <button id="lang-btn-cz" type="button" onclick="setLanguage('cz')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all cursor-pointer">
+                        CZ
+                    </button>
+                </div>
+
+                <button id="btn-reference" type="button" onclick="toggleReferenceModal(true)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-semibold border border-slate-700 transition flex items-center gap-1.5 cursor-pointer">
+                    <span>📊</span>
+                    <span id="btn-reference-label" class="hidden sm:inline">Type Chart</span>
+                </button>
+
+                <button id="btn-home" type="button" onclick="returnToMenu()" class="hidden px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-semibold border border-slate-700 transition cursor-pointer">
+                    Menu
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="w-full max-w-3xl mx-auto px-4 py-6 sm:py-10 flex-grow flex flex-col justify-center">
+
+        <!-- 1. MAIN MENU SCREEN -->
+        <section id="screen-menu" class="pokedex-card rounded-3xl p-6 sm:p-10 animate-fade-in">
+            <div class="text-center max-w-xl mx-auto mb-8">
+                <span id="menu-badge" class="inline-block px-3 py-1 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30 text-xs font-bold uppercase tracking-wider mb-3">
+                    Training Simulator • Gen IX
+                </span>
+                <h2 id="menu-title" class="text-2xl sm:text-4xl font-black text-white tracking-tight mb-3">
+                    Master Pokémon Type Matchups
+                </h2>
+                <p id="menu-desc" class="text-slate-400 text-sm sm:text-base leading-relaxed">
+                    Test your knowledge of all 18 types (324 combinations). Whenever you miss a question, you'll get a tailored <strong class="text-slate-200">mnemonic memory tip</strong> so you never forget it again.
+                </p>
+            </div>
+
+            <!-- Game Mode Cards -->
+            <div class="grid grid-cols-1 gap-3.5 mb-6">
+                <!-- Mode 1: All Non-Neutral (130) -->
+                <button type="button" onclick="startQuiz('non-neutral')" class="group text-left p-5 rounded-2xl bg-gradient-to-r from-slate-800/90 to-slate-800/50 hover:from-rose-950/50 hover:to-slate-800 border border-slate-700/80 hover:border-rose-500/50 transition-all duration-200 flex items-center justify-between gap-4 shadow-lg cursor-pointer">
+                    <div class="flex items-start sm:items-center gap-4">
+                        <div class="w-12 h-12 rounded-2xl bg-rose-500/20 border border-rose-500/30 text-rose-400 flex items-center justify-center text-2xl shrink-0 group-hover:scale-110 transition-transform">
+                            ⚡
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h3 id="mode1-title" class="font-bold text-base sm:text-lg text-white group-hover:text-rose-300 transition">All Effectiveness & Ineffectiveness</h3>
+                                <span id="mode1-count" class="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 text-xs font-mono font-bold">130 questions</span>
+                            </div>
+                            <p id="mode1-desc" class="text-slate-400 text-xs sm:text-sm mt-1">
+                                Focused strictly on every matchup that deals <strong class="text-emerald-400">2×</strong>, <strong class="text-amber-400">0.5×</strong>, or <strong class="text-slate-300">0×</strong> damage (excluding neutral 1×).
+                            </p>
+                        </div>
+                    </div>
+                    <span class="text-slate-500 group-hover:text-rose-400 group-hover:translate-x-1 transition-all text-xl font-bold">→</span>
+                </button>
+
+                <!-- Mode 2: Quick Practice (25 non-neutral) -->
+                <button type="button" onclick="startQuiz('quick')" class="group text-left p-5 rounded-2xl bg-gradient-to-r from-slate-800/90 to-slate-800/50 hover:from-emerald-950/50 hover:to-slate-800 border border-slate-700/80 hover:border-emerald-500/50 transition-all duration-200 flex items-center justify-between gap-4 shadow-lg cursor-pointer">
+                    <div class="flex items-start sm:items-center gap-4">
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center text-2xl shrink-0 group-hover:scale-110 transition-transform">
+                            ⏱️
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h3 id="mode2-title" class="font-bold text-base sm:text-lg text-white group-hover:text-emerald-300 transition">Quick Practice</h3>
+                                <span id="mode2-count" class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-xs font-mono font-bold">25 questions</span>
+                            </div>
+                            <p id="mode2-desc" class="text-slate-400 text-xs sm:text-sm mt-1">
+                                Random selection of 25 non-neutral (2×, 0.5×, 0×) matchups for a fast warm-up session.
+                            </p>
+                        </div>
+                    </div>
+                    <span class="text-slate-500 group-hover:text-emerald-400 group-hover:translate-x-1 transition-all text-xl font-bold">→</span>
+                </button>
+
+                <!-- Mode 3: Complete Matrix (324) -->
+                <button type="button" onclick="startQuiz('all')" class="group text-left p-5 rounded-2xl bg-gradient-to-r from-slate-800/90 to-slate-800/50 hover:from-sky-950/50 hover:to-slate-800 border border-slate-700/80 hover:border-sky-500/50 transition-all duration-200 flex items-center justify-between gap-4 shadow-lg cursor-pointer">
+                    <div class="flex items-start sm:items-center gap-4">
+                        <div class="w-12 h-12 rounded-2xl bg-sky-500/20 border border-sky-500/30 text-sky-400 flex items-center justify-center text-2xl shrink-0 group-hover:scale-110 transition-transform">
+                            🌐
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h3 id="mode3-title" class="font-bold text-base sm:text-lg text-white group-hover:text-sky-300 transition">Complete 18 × 18 Matrix</h3>
+                                <span id="mode3-count" class="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 text-xs font-mono font-bold">324 questions</span>
+                            </div>
+                            <p id="mode3-desc" class="text-slate-400 text-xs sm:text-sm mt-1">
+                                Every single Attacker → Defender pair including normal effectiveness (<strong class="text-sky-300">1×</strong>). The ultimate mastery test.
+                            </p>
+                        </div>
+                    </div>
+                    <span class="text-slate-500 group-hover:text-sky-400 group-hover:translate-x-1 transition-all text-xl font-bold">→</span>
+                </button>
+
+                <!-- Mode 4: Mistake Review (Unlocked when mistakes exist) -->
+                <button id="menu-mode4-btn" type="button" onclick="retrySavedMistakes()" disabled class="group text-left p-5 rounded-2xl bg-slate-900/60 border border-slate-800 opacity-55 transition-all duration-200 flex items-center justify-between gap-4">
+                    <div class="flex items-start sm:items-center gap-4">
+                        <div id="menu-mode4-icon" class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/25 text-amber-400 flex items-center justify-center text-2xl shrink-0">
+                            🎯
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h3 id="mode4-title" class="font-bold text-base sm:text-lg text-slate-300">Mistake Review</h3>
+                                <span id="mode4-count" class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 text-xs font-mono font-bold">0 missed</span>
+                            </div>
+                            <p id="mode4-desc" class="text-slate-500 text-xs sm:text-sm mt-1">
+                                Unlocks automatically after you miss any matchup so you can drill your weak spots.
+                            </p>
+                        </div>
+                    </div>
+                    <span id="menu-mode4-arrow" class="text-slate-600 text-xl font-bold">🔒</span>
+                </button>
+            </div>
+
+            <div class="pt-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                <span id="menu-footer-shuffle">🔀 Both question order and answer choices shuffle every run</span>
+                <span id="menu-footer-keys">⌨️ Keyboard shortcuts: <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300">1–4</kbd> &amp; <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300">Enter</kbd></span>
+            </div>
+        </section>
+
+        <!-- 2. QUIZ SCREEN -->
+        <section id="screen-quiz" class="hidden pokedex-card rounded-3xl p-5 sm:p-8 animate-fade-in">
+            <!-- Top Progress & Stats Bar -->
+            <div class="mb-6">
+                <div class="flex items-center justify-between text-xs sm:text-sm font-semibold mb-2">
+                    <div class="flex items-center gap-2">
+                        <span id="quiz-question-label" class="text-slate-400">Question</span>
+                        <span id="quiz-progress-text" class="font-mono text-white bg-slate-800 px-2.5 py-0.5 rounded-lg border border-slate-700">1 / 130</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span id="quiz-score-wrap" class="text-emerald-400 flex items-center gap-1" title="Correct answers">
+                            ✓ <span id="quiz-score" class="font-mono">0</span>
+                        </span>
+                        <span id="quiz-wrong-wrap" class="text-rose-400 flex items-center gap-1" title="Wrong answers">
+                            ✕ <span id="quiz-wrong" class="font-mono">0</span>
+                        </span>
+                        <span id="quiz-streak-badge" class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-400 border border-amber-500/30 font-mono text-xs">
+                            🔥 <span id="quiz-streak">0</span>
+                        </span>
+                    </div>
+                </div>
+                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden p-0.5 border border-slate-700/50">
+                    <div id="quiz-progress-bar" class="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 rounded-full transition-all duration-300" style="width: 1%;"></div>
+                </div>
+            </div>
+
+            <!-- Matchup Card: Attacker -> Defender -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-7 mb-6 relative overflow-hidden">
+                <div id="quiz-prompt-heading" class="text-center text-xs uppercase tracking-widest text-slate-400 font-bold mb-5">
+                    What is the effectiveness of this attack?
+                </div>
+
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6">
+                    <!-- Attacking Type -->
+                    <div class="flex flex-col items-center w-full sm:w-5/12">
+                        <span id="quiz-attacker-label" class="text-[11px] font-bold uppercase tracking-wider text-rose-400 mb-2 flex items-center gap-1">
+                            ⚔️ Attacking Type
+                        </span>
+                        <div id="attacker-badge" class="w-full py-4 px-4 rounded-2xl flex flex-col items-center justify-center type-badge transition-transform duration-200">
+                        </div>
+                    </div>
+
+                    <!-- Attack Arrow -->
+                    <div class="flex flex-col items-center justify-center shrink-0 my-1 sm:my-0 sm:mt-5">
+                        <div class="w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 font-black text-lg shadow-inner">
+                            <span class="hidden sm:inline">➔</span>
+                            <span class="sm:hidden">↓</span>
+                        </div>
+                    </div>
+
+                    <!-- Defending Type -->
+                    <div class="flex flex-col items-center w-full sm:w-5/12">
+                        <span id="quiz-defender-label" class="text-[11px] font-bold uppercase tracking-wider text-sky-400 mb-2 flex items-center gap-1">
+                            🛡️ Defending Type
+                        </span>
+                        <div id="defender-badge" class="w-full py-4 px-4 rounded-2xl flex flex-col items-center justify-center type-badge transition-transform duration-200">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4 Shuffled Answer Buttons -->
+            <div id="options-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+            </div>
+
+            <!-- Feedback & Mnemonic Memory Tip Card -->
+            <div id="feedback-box" class="hidden rounded-2xl p-5 mt-5 border animate-slide-up">
+                <div class="flex items-start gap-3.5">
+                    <div id="feedback-icon" class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 font-bold">
+                    </div>
+                    <div class="flex-grow">
+                        <h4 id="feedback-title" class="font-extrabold text-base sm:text-lg mb-1">
+                        </h4>
+                        <p id="feedback-correct-answer" class="text-sm font-semibold mb-2.5 hidden">
+                        </p>
+                        <div id="mnemonic-wrapper" class="bg-slate-950/65 border border-white/10 rounded-xl p-3.5 text-sm leading-relaxed text-slate-200">
+                            <div id="mnemonic-label" class="text-xs font-bold uppercase tracking-wider text-amber-400 mb-1 flex items-center gap-1.5">
+                                <span>💡</span> <span>Mnemonic Memory Tip:</span>
+                            </div>
+                            <p id="feedback-mnemonic" class="text-slate-200"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4 flex justify-end">
+                    <button id="btn-next" type="button" onclick="nextQuestion()" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-white hover:bg-slate-200 text-slate-900 font-extrabold text-sm sm:text-base shadow-lg transition flex items-center justify-center gap-2 cursor-pointer">
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. RESULTS SCREEN -->
+        <section id="screen-results" class="hidden pokedex-card rounded-3xl p-6 sm:p-10 animate-fade-in">
+            <div class="text-center mb-8">
+                <div id="result-trophy" class="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-4xl shadow-xl shadow-amber-500/20 mb-4">
+                    🏆
+                </div>
+                <h2 id="result-title" class="text-2xl sm:text-3xl font-black text-white mb-2">Training Complete!</h2>
+                <p id="result-subtitle" class="text-slate-400 text-sm sm:text-base">Great job, Trainer!</p>
+            </div>
+
+            <!-- Stats Grid -->
+            <div class="grid grid-cols-3 gap-3 sm:gap-4 mb-8">
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 text-center">
+                    <div id="stat-accuracy-label" class="text-xs text-slate-400 font-semibold uppercase mb-1">Accuracy</div>
+                    <div id="result-percent" class="text-2xl sm:text-3xl font-black text-sky-400 font-mono">0%</div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 text-center">
+                    <div id="stat-correct-label" class="text-xs text-slate-400 font-semibold uppercase mb-1">Correct</div>
+                    <div id="result-correct" class="text-2xl sm:text-3xl font-black text-emerald-400 font-mono">0</div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 text-center">
+                    <div id="stat-streak-label" class="text-xs text-slate-400 font-semibold uppercase mb-1">Best Streak</div>
+                    <div id="result-max-streak" class="text-2xl sm:text-3xl font-black text-amber-400 font-mono">0</div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-col sm:flex-row gap-3 mb-8">
+                <button id="btn-retry-mistakes" type="button" onclick="retryMistakes()" class="hidden flex-1 py-3.5 px-5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm sm:text-base shadow-lg shadow-rose-600/25 transition flex items-center justify-center gap-2 cursor-pointer">
+                </button>
+                <button id="btn-restart-mode" type="button" onclick="restartSameMode()" class="flex-1 py-3.5 px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm sm:text-base border border-slate-700 transition flex items-center justify-center gap-2 cursor-pointer">
+                </button>
+                <button id="btn-back-menu" type="button" onclick="returnToMenu()" class="py-3.5 px-5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-sm sm:text-base border border-slate-800 transition cursor-pointer">
+                    Main Menu
+                </button>
+            </div>
+
+            <!-- Missed Matchups Breakdown -->
+            <div id="mistakes-section" class="hidden">
+                <h3 id="mistakes-heading" class="text-sm font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
+                </h3>
+                <div id="mistakes-list" class="space-y-3 max-h-96 overflow-y-auto pr-1">
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 18x18 Reference Matrix Modal -->
+    <div id="reference-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-fade-in">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-5xl max-h-[90vh] flex flex-col shadow-2xl">
+            <div class="p-4 sm:p-6 border-b border-slate-800 flex items-center justify-between">
+                <div>
+                    <h3 id="modal-title" class="text-lg sm:text-xl font-black text-white">Complete Type Chart (Gen 9)</h3>
+                    <p id="modal-subtitle" class="text-xs text-slate-400">Rows = Attacking Type • Columns = Defending Type</p>
+                </div>
+                <button type="button" onclick="toggleReferenceModal(false)" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold flex items-center justify-center cursor-pointer">
+                    ✕
+                </button>
+            </div>
+            <div class="p-4 overflow-auto flex-grow">
+                <div id="reference-table-container" class="min-w-[760px]">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer id="app-footer" class="text-center py-4 text-xs text-slate-500">
+        PokéType Mastery • Complete Gen 9 Matrix (Scarlet &amp; Violet)
+    </footer>
+
+    <script>
+        /**
+         * 1. ALL 18 POKÉMON TYPES (GENERATION 9) WITH BILINGUAL NAMES
+         */
+        const TYPES = [
+            { id: 'normal',   en: 'Normal',   cz: 'Normální',   icon: '⚪', color: '#9099A1' },
+            { id: 'fire',     en: 'Fire',     cz: 'Ohnivý',     icon: '🔥', color: '#FF9C54' },
+            { id: 'water',    en: 'Water',    cz: 'Vodní',      icon: '💧', color: '#4D90D5' },
+            { id: 'electric', en: 'Electric', cz: 'Elektrický', icon: '⚡', color: '#F3D23B' },
+            { id: 'grass',    en: 'Grass',    cz: 'Travní',     icon: '🌿', color: '#63BB5B' },
+            { id: 'ice',      en: 'Ice',      cz: 'Ledový',     icon: '❄️', color: '#74CEC0' },
+            { id: 'fighting', en: 'Fighting', cz: 'Bojový',     icon: '🥊', color: '#CE4069' },
+            { id: 'poison',   en: 'Poison',   cz: 'Jedovatý',   icon: '☠️', color: '#AB6AC8' },
+            { id: 'ground',   en: 'Ground',   cz: 'Zemní',      icon: '⛰️', color: '#D97746' },
+            { id: 'flying',   en: 'Flying',   cz: 'Létající',   icon: '🪶', color: '#8FA8DD' },
+            { id: 'psychic',  en: 'Psychic',  cz: 'Psychický',  icon: '🔮', color: '#F97176' },
+            { id: 'bug',      en: 'Bug',      cz: 'Hmyzí',      icon: '🐞', color: '#90C12C' },
+            { id: 'rock',     en: 'Rock',     cz: 'Kamenný',    icon: '🪨', color: '#C7B78B' },
+            { id: 'ghost',    en: 'Ghost',    cz: 'Duší',       icon: '👻', color: '#5269AC' },
+            { id: 'dragon',   en: 'Dragon',   cz: 'Dračí',      icon: '🐉', color: '#0A6DC4' },
+            { id: 'dark',     en: 'Dark',     cz: 'Temný',      icon: '🌑', color: '#5A5366' },
+            { id: 'steel',    en: 'Steel',    cz: 'Ocelový',    icon: '⚙️', color: '#5A8EA1' },
+            { id: 'fairy',    en: 'Fairy',    cz: 'Vílí',       icon: '✨', color: '#EC8FE6' }
+        ];
+
+        const TYPE_MAP = Object.fromEntries(TYPES.map(t => [t.id, t]));
+
+        /**
+         * 2. COMPLETE GEN 9 TYPE EFFECTIVENESS OVERRIDES (ALL 130 NON-1× MATCHUPS)
+         */
+        const CHART_OVERRIDES = {
+            normal:   { rock: 0.5, ghost: 0, steel: 0.5 },
+            fire:     { fire: 0.5, water: 0.5, grass: 2, ice: 2, bug: 2, rock: 0.5, dragon: 0.5, steel: 2 },
+            water:    { fire: 2, water: 0.5, grass: 0.5, ground: 2, rock: 2, dragon: 0.5 },
+            electric: { water: 2, electric: 0.5, grass: 0.5, ground: 0, flying: 2, dragon: 0.5 },
+            grass:    { fire: 0.5, water: 2, grass: 0.5, poison: 0.5, ground: 2, flying: 0.5, bug: 0.5, rock: 2, dragon: 0.5, steel: 0.5 },
+            ice:      { fire: 0.5, water: 0.5, grass: 2, ice: 0.5, ground: 2, flying: 2, dragon: 2, steel: 0.5 },
+            fighting: { normal: 2, ice: 2, poison: 0.5, flying: 0.5, psychic: 0.5, bug: 0.5, rock: 2, ghost: 0, dark: 2, steel: 2, fairy: 0.5 },
+            poison:   { grass: 2, poison: 0.5, ground: 0.5, rock: 0.5, ghost: 0.5, steel: 0, fairy: 2 },
+            ground:   { fire: 2, electric: 2, grass: 0.5, poison: 2, flying: 0, bug: 0.5, rock: 2, steel: 2 },
+            flying:   { electric: 0.5, grass: 2, fighting: 2, bug: 2, rock: 0.5, steel: 0.5 },
+            psychic:  { fighting: 2, poison: 2, psychic: 0.5, dark: 0, steel: 0.5 },
+            bug:      { fire: 0.5, grass: 2, fighting: 0.5, poison: 0.5, flying: 0.5, psychic: 2, ghost: 0.5, dark: 2, steel: 0.5, fairy: 0.5 },
+            rock:     { fire: 2, ice: 2, fighting: 0.5, ground: 0.5, flying: 2, bug: 2, steel: 0.5 },
+            ghost:    { normal: 0, psychic: 2, ghost: 2, dark: 0.5 },
+            dragon:   { dragon: 2, steel: 0.5, fairy: 0 },
+            dark:     { fighting: 0.5, psychic: 2, ghost: 2, dark: 0.5, fairy: 0.5 },
+            steel:    { fire: 0.5, water: 0.5, electric: 0.5, ice: 2, rock: 2, steel: 0.5, fairy: 2 },
+            fairy:    { fire: 0.5, fighting: 2, poison: 0.5, dragon: 2, dark: 2, steel: 0.5 }
+        };
+
+        /**
+         * 3. BILINGUAL MNEMONIC MEMORY TIPS FOR ALL 130 NON-NEUTRAL MATCHUPS
+         */
+        const MNEMONICS = {
+            // NORMAL
+            'normal->rock': {
+                en: 'Punching or tackling a solid boulder only bruises your knuckles (0.5×).',
+                cz: 'Pěst nebo obyčejný náraz si o tvrdý kámen akorát odřeš (0,5×).'
+            },
+            'normal->ghost': {
+                en: 'An ordinary physical strike passes straight through an incorporeal spirit with zero impact (0×).',
+                cz: 'Obyčejný fyzický úder projde nehmotným duchem úplně skrz bez účinku (0×).'
+            },
+            'normal->steel': {
+                en: 'A basic physical hit barely leaves a scratch on hardened steel armor (0.5×).',
+                cz: 'Běžný úder na pancíř z tvrdé oceli sotva zanechá škrábanec (0,5×).'
+            },
+
+            // FIRE
+            'fire->fire': {
+                en: 'Fire cannot burn fire—the flames simply merge together (0.5×).',
+                cz: 'Oheň ohni neublíží – plameny se jen spojí (0,5×).'
+            },
+            'fire->water': {
+                en: 'Water immediately cools and extinguishes flames (0.5×).',
+                cz: 'Voda oheň okamžitě uhasí a zchladí (0,5×).'
+            },
+            'fire->grass': {
+                en: 'Fire burns grass, leaves, and forests to ash (2×).',
+                cz: 'Oheň spálí trávu, listí i les na popel (2×).'
+            },
+            'fire->ice': {
+                en: 'Intense heat rapidly melts solid ice into water (2×).',
+                cz: 'Žár ohně okamžitě roztaví led na vodu (2×).'
+            },
+            'fire->bug': {
+                en: 'Bugs have no defense against flames and easily get scorched (2×).',
+                cz: 'Hmyz se před ohněm nemá jak bránit a snadno shoří (2×).'
+            },
+            'fire->rock': {
+                en: 'Stone is non-flammable and resists heat effortlessly (0.5×).',
+                cz: 'Kámen je nehořlavý, oheň mu téměř nic neudělá (0,5×).'
+            },
+            'fire->dragon': {
+                en: 'Dragons breathe fire themselves and possess natural elemental resistance (0.5×).',
+                cz: 'Draci sami chrlí oheň a jsou proti němu přirozeně odolní (0,5×).'
+            },
+            'fire->steel': {
+                en: 'Furnace-level heat softens and melts even the hardest steel (2×).',
+                cz: 'Vysoký žár ve výhni roztaví i tu nejtvrdší ocel (2×).'
+            },
+
+            // WATER
+            'water->fire': {
+                en: 'Water puts out every flame (2×).',
+                cz: 'Voda uhasí každý plamen (2×).'
+            },
+            'water->water': {
+                en: 'Adding water to water just makes a splash with little harm (0.5×).',
+                cz: 'Voda ve vodě jen vyšplouchne, žádná škoda (0,5×).'
+            },
+            'water->grass': {
+                en: 'Plants absorb water to drink and grow stronger (0.5×).',
+                cz: 'Rostliny vodu milují, pijí ji a rostou z ní (0,5×).'
+            },
+            'water->ground': {
+                en: 'Water turns solid soil into mud and washes it away via erosion (2×).',
+                cz: 'Voda promění pevnou zem v rozbředlé bahno a odplaví ji (2×).'
+            },
+            'water->rock': {
+                en: 'Water carves canyons and erodes solid rock over time (2×).',
+                cz: 'Voda časem vymílá a rozrušuje i tvrdé skály (eroze) (2×).'
+            },
+            'water->dragon': {
+                en: 'Mythical dragons command the elements and resist water attacks (0.5×).',
+                cz: 'Mýtičtí draci vládnou živlům a voda jim ublíží jen málo (0,5×).'
+            },
+
+            // ELECTRIC
+            'electric->water': {
+                en: 'Water conducts electricity efficiently—a live wire in water is lethal (2×).',
+                cz: 'Voda skvěle vede elektrický proud – fén ve vaně je smrtící (2×).'
+            },
+            'electric->electric': {
+                en: 'Electric Pokémon absorb or safely channel electrical current (0.5×).',
+                cz: 'Elektrický Pokémon elektřinu jednoduše vstřebá nebo uzemní (0,5×).'
+            },
+            'electric->grass': {
+                en: 'Trees and plants are poor conductors that disperse electricity into the soil (0.5×).',
+                cz: 'Stromy a rostliny jsou špatné vodiče, elektřinu rozptýlí do země (0,5×).'
+            },
+            'electric->ground': {
+                en: 'The earth completely grounds any electrical discharge—zero damage (0×).',
+                cz: 'Země okamžitě uzemní jakýkoliv elektrický výboj – nula poškození (0×).'
+            },
+            'electric->flying': {
+                en: 'Lightning strikes birds high in the sky or perched on power lines (2×).',
+                cz: 'Blesk udeří do ptáka vysoko na obloze nebo sedícího na drátě (2×).'
+            },
+            'electric->dragon': {
+                en: 'Dragons resist all four basic starter elements, including lightning (0.5×).',
+                cz: 'Draci mají silnou odolnost vůči základním přírodním živlům včetně blesků (0,5×).'
+            },
+
+            // GRASS
+            'grass->fire': {
+                en: 'Throwing leaves or wood onto a fire only feeds the flames (0.5×).',
+                cz: 'Přiložit trávu nebo dřevo do ohně ho jen víc rozhoří (0,5×).'
+            },
+            'grass->water': {
+                en: 'Plant roots soak up water and drain its energy (2×).',
+                cz: 'Kořeny rostlin vysají z vody veškerou sílu (2×).'
+            },
+            'grass->grass': {
+                en: 'Leaf against leaf—plants barely scratch one another (0.5×).',
+                cz: 'List proti listu – rostliny si navzájem neublíží (0,5×).'
+            },
+            'grass->poison': {
+                en: 'Toxic herbicides and venom easily wither plants (0.5×).',
+                cz: 'Jedovaté herbicidy a toxiny rostliny snadno zahubí (0,5×).'
+            },
+            'grass->ground': {
+                en: 'Tree roots burrow deep into the earth and break up the soil (2×).',
+                cz: 'Kořeny stromů prorostou zemí a roztrhají ji (2×).'
+            },
+            'grass->flying': {
+                en: 'Birds eat seeds and build nests out of grass and twigs (0.5×).',
+                cz: 'Ptáci si z trávy staví hnízda a zobou semínka (0,5×).'
+            },
+            'grass->bug': {
+                en: 'Insects feed on leaves and crops without trouble (0.5×).',
+                cz: 'Hmyz se rostlinami živí a okusuje je (0,5×).'
+            },
+            'grass->rock': {
+                en: 'Persistent plant roots crack and split solid boulders over time (2×).',
+                cz: 'Kořeny dokážou časem rozlomit i pevnou skálu (2×).'
+            },
+            'grass->dragon': {
+                en: 'Mighty dragons stand above ordinary flora; leaves barely tickle them (0.5×).',
+                cz: 'Draci jsou nadřazení běžné přírodě, listí je sotva polechtá (0,5×).'
+            },
+            'grass->steel': {
+                en: 'A blade of grass bends harmlessly against solid steel (0.5×).',
+                cz: 'Stéblo trávy se o tvrdou ocel okamžitě ohne (0,5×).'
+            },
+
+            // ICE
+            'ice->fire': {
+                en: 'Ice melts instantly when thrown against roaring flames (0.5×).',
+                cz: 'Led v blízkosti ohně okamžitě taje a ztrácí sílu (0,5×).'
+            },
+            'ice->water': {
+                en: 'Ice floats in deep water and gradually dissolves (0.5×).',
+                cz: 'Led v hluboké vodě jen plave a postupně se rozpouští (0,5×).'
+            },
+            'ice->grass': {
+                en: 'Frostbite freezes crops and withers foliage in winter (2×).',
+                cz: 'Mráz spálí úrodu a rostliny v zimě umrzají (2×).'
+            },
+            'ice->ice': {
+                en: 'Ice against ice—cold does not bother the frozen (0.5×).',
+                cz: 'Led proti ledu – mráz mrazu neublíží (0,5×).'
+            },
+            'ice->ground': {
+                en: 'Water freezes inside soil cracks, expands, and fractures the ground (2×).',
+                cz: 'Voda v puklinách zmrzne, zvětší objem a roztrhá zem (2×).'
+            },
+            'ice->flying': {
+                en: 'Birds freeze in harsh winter blizzards and must migrate south (2×).',
+                cz: 'Ptáci v zimě mrznou a musí odlétat do teplých krajin (2×).'
+            },
+            'ice->dragon': {
+                en: 'Dragons are cold-blooded reptiles—freezing temperatures are lethal to them (2×).',
+                cz: 'Draci jsou studenokrevní plazi – mráz je pro ně smrtící (2×).'
+            },
+            'ice->steel': {
+                en: 'Ice shatters on impact against a heavy steel shield (0.5×).',
+                cz: 'Led se o tvrdý ocelový štít jen roztříští (0,5×).'
+            },
+
+            // FIGHTING
+            'fighting->normal': {
+                en: 'A trained martial artist easily overpowers an ordinary person or beast (2×).',
+                cz: 'Vycvičený bojovník snadno přepere obyčejného člověka či zvíře (2×).'
+            },
+            'fighting->ice': {
+                en: 'A karate chop smashes thick blocks of ice cleanly in half (2×).',
+                cz: 'Karate úderem lze rozbít ledovou kru na kusy (2×).'
+            },
+            'fighting->poison': {
+                en: 'Muscles cannot punch away toxins—the attacker only gets poisoned (0.5×).',
+                cz: 'Proti jedu svaly nepomůžou, útočník se jen přiotráví (0,5×).'
+            },
+            'fighting->flying': {
+                en: 'Try punching a bird flying high above you—it is nearly impossible to land a clean hit (0.5×).',
+                cz: 'Zkus dát pěstí ptákovi, který létá vysoko nad tebou – skoro ho netrefíš (0,5×).'
+            },
+            'fighting->psychic': {
+                en: 'Brains always outsmart brawn (0.5×).',
+                cz: 'Chytrá mysl vždy přelstí hrubou sílu (0,5×).'
+            },
+            'fighting->bug': {
+                en: 'Landing a martial arts punch on a tiny, agile insect is surprisingly tough (0.5×).',
+                cz: 'Trefit pěstí malého mrštného brouka je překvapivě těžké (0,5×).'
+            },
+            'fighting->rock': {
+                en: 'A martial arts master can shatter boulders with a single strike (2×).',
+                cz: 'Mistr bojových umění dokáže úderem rozdrtit i balvan (2×).'
+            },
+            'fighting->ghost': {
+                en: 'A fist passes right through an intangible ghost like thin air—zero damage (0×).',
+                cz: 'Pěst proletí nehmotným duchem jako vzduchem – nulový účinek (0×).'
+            },
+            'fighting->dark': {
+                en: 'An honorable hero (Fighting) triumphs over dirty tricks and villains (Dark) (2×).',
+                cz: 'Čestný hrdina (bojovník) porazí zákeřného padoucha (temný typ) (2×).'
+            },
+            'fighting->steel': {
+                en: 'Superhuman strikes can dent, bend, and buckle solid metal (2×).',
+                cz: 'Silný úder dokáže promáčknout a ohnout i kovový plech (2×).'
+            },
+            'fighting->fairy': {
+                en: 'Brute physical force struggles against whimsical fairy-tale magic (0.5×).',
+                cz: 'Hrubá fyzická síla proti pohádkové magii víl nezmůže skoro nic (0,5×).'
+            },
+
+            // POISON
+            'poison->grass': {
+                en: 'Toxic weedkiller (herbicide) reliably destroys plants (2×).',
+                cz: 'Jedovatý postřik (herbicid) spolehlivě zahubí každou rostlinu (2×).'
+            },
+            'poison->poison': {
+                en: 'Venomous creatures are naturally immune to additional toxins (0.5×).',
+                cz: 'Jedovatý tvor je vůči dalším toxinům přirozeně imunní (0,5×).'
+            },
+            'poison->ground': {
+                en: 'Soil absorbs and dilutes toxins harmlessly into the earth (0.5×).',
+                cz: 'Jed se v hlíně rozředí a země ho bezpečně pohltí (0,5×).'
+            },
+            'poison->rock': {
+                en: 'Solid rock has no biological organs to poison (0.5×).',
+                cz: 'Kámen nemá žádný organismus, který by šlo otrávit (0,5×).'
+            },
+            'poison->ghost': {
+                en: 'Ghosts are already dead—venom cannot harm them much (0.5×).',
+                cz: 'Duch je už po smrti – jed mu nemá jak ublížit (0,5×).'
+            },
+            'poison->steel': {
+                en: 'Metal is inorganic and completely immune to biological venoms (0×).',
+                cz: 'Kov nepodléhá biologickým jedům ani nemocem – úplná imunita (0×).'
+            },
+            'poison->fairy': {
+                en: 'Pollution and toxins corrupt pure nature and fairy magic (2×).',
+                cz: 'Znečištění a jedy ničí čistou přírodu a kouzlo víl (2×).'
+            },
+
+            // GROUND
+            'ground->fire': {
+                en: 'Throwing dirt or sand onto a fire immediately smothers it (2×).',
+                cz: 'Když na oheň naházíš hlínu nebo písek, okamžitě ho udusíš (2×).'
+            },
+            'ground->electric': {
+                en: 'Earth grounds electricity and absorbs electrical charge (2×).',
+                cz: 'Země dokáže pohltit a zkratovat jakýkoliv elektrický zdroj (2×).'
+            },
+            'ground->grass': {
+                en: 'Plant roots anchor the soil and prevent it from burying them (0.5×).',
+                cz: 'Rostliny drží půdu kořeny a nenechají se jen tak zasypat (0.5×).'
+            },
+            'ground->poison': {
+                en: 'Burying toxic waste deep underground safely contains it (2×).',
+                cz: 'Země dokáže zakopat a neutralizovat nebezpečný toxický odpad (2×).'
+            },
+            'ground->flying': {
+                en: 'Earthquakes cannot touch anything flying high above the ground (0×).',
+                cz: 'Zemětřesení nezasáhne nikoho, kdo se vznáší vysoko ve vzduchu (0×).'
+            },
+            'ground->bug': {
+                en: 'Bugs live in the dirt and burrow tunnels through soil effortlessly (0.5×).',
+                cz: 'Hmyz žije v hlíně a hrabe si v ní chodbičky (0,5×).'
+            },
+            'ground->rock': {
+                en: 'Earthquakes crumble cliffs and topple massive rock formations (2×).',
+                cz: 'Zemětřesení srovná se zemí i ty nejvyšší skalní útesy (2×).'
+            },
+            'ground->steel': {
+                en: 'Seismic tremors buckle steel foundations and collapse metal structures (2×).',
+                cz: 'Těžké zemětřesení pokřiví a zničí ocelové konstrukce i základy (2×).'
+            },
+
+            // FLYING
+            'flying->electric': {
+                en: 'Flying into a storm puts birds right in the path of lightning (0.5×).',
+                cz: 'Blesk udeří do všeho, co se pohybuje vysoko ve vzduchu (0,5×).'
+            },
+            'flying->grass': {
+                en: 'Birds peck at plants and strong winds snap branches (2×).',
+                cz: 'Ptáci zobou rostliny a vítr snadno poláme větve (2×).'
+            },
+            'flying->fighting': {
+                en: 'Aerial attacks hold the ultimate high-ground advantage over foot fighters (2×).',
+                cz: 'Útok ze vzduchu má obrovskou výškovou převahu nad pěším bojovníkem (2×).'
+            },
+            'flying->bug': {
+                en: 'Birds naturally hunt and eat insects as easy prey (2×).',
+                cz: 'Ptáci se hmyzem běžně živí – snadná kořist (2×).'
+            },
+            'flying->rock': {
+                en: 'Pecking at a boulder only hurts the bird’s beak (0.5×).',
+                cz: 'Zkus klovnout do skály – akorát si zlomíš zobák (0,5×).'
+            },
+            'flying->steel': {
+                en: 'A bird colliding with a steel jet or skyscraper leaves no dent (0.5×).',
+                cz: 'Náraz ptáka do ocelového letadla nebo budovy kov nepoškodí (0,5×).'
+            },
+
+            // PSYCHIC
+            'psychic->fighting': {
+                en: 'A sharp mind always outsmarts brute muscle (2×).',
+                cz: 'Chytrý mozek vždycky přechytračí pouhé svaly (2×).'
+            },
+            'psychic->poison': {
+                en: 'Science, medicine, and intellect synthesize antidotes to neutralize poison (2×).',
+                cz: 'Věda a medicína (rozum) dokážou vyrobit protijed na každý jed (2×).'
+            },
+            'psychic->psychic': {
+                en: 'Two telepaths read each other’s minds and block mental attacks (0.5×).',
+                cz: 'Dva telepati si navzájem čtou myšlenky a snadno se ubrání (0,5×).'
+            },
+            'psychic->dark': {
+                en: 'Fear of the dark and sinister dread shatter mental focus—complete immunity (0×).',
+                cz: 'V naprosté tmě a strachu se lidská mysl nedokáže soustředit (0×).'
+            },
+            'psychic->steel': {
+                en: 'Bending a spoon with your mind is one thing, bending a steel beam is another (0.5×).',
+                cz: 'Ohnout lžičku silou vůle jde, ale masivní ocelový blok už ne (0,5×).'
+            },
+
+            // BUG
+            'bug->fire': {
+                en: 'A bug flying near a flame gets singed immediately (0.5×).',
+                cz: 'Brouk v blízkosti ohně okamžitě uhoří (0,5×).'
+            },
+            'bug->grass': {
+                en: 'Swarms of insects devour leaves and entire crops (2×).',
+                cz: 'Hmyz sežere listy i celou úrodu do posledního stébla (2×).'
+            },
+            'bug->fighting': {
+                en: 'A disciplined fighter easily brushes off tiny insects (0.5×).',
+                cz: 'Bojovník se jen tak nenechá rozhodit drobným hmyzem (0,5×).'
+            },
+            'bug->poison': {
+                en: 'Insects are highly vulnerable to pesticides and toxins (0.5×).',
+                cz: 'Hmyz je na jedy a insekticidy extrémně citlivý (0,5×).'
+            },
+            'bug->flying': {
+                en: 'A bug flying at a bird is flying straight into dinner (0.5×).',
+                cz: 'Brouk letící proti ptákovi letí přímo do jeho zobáku (0,5×).'
+            },
+            'bug->psychic': {
+                en: 'Insects are one of the most common human phobias that paralyze the mind (2×).',
+                cz: 'Hmyz patří mezi nejčastější lidské fobie, které paralyzují mysl (2×).'
+            },
+            'bug->ghost': {
+                en: 'Ghosts are unbothered by bugs crawling around (0.5×).',
+                cz: 'Duchům je jedno, jestli po nich leze nějaký brouk (0,5×).'
+            },
+            'bug->dark': {
+                en: 'Bugs have compound eyes, thrive in the dark, and represent heroes like Kamen Rider (2×).',
+                cz: 'Hmyz má složené oči, vidí i ve tmě a v noci ožívá (2×).'
+            },
+            'bug->steel': {
+                en: 'Insect mandibles snap harmlessly against a solid metal shell (0.5×).',
+                cz: 'Kusadla brouka se o tvrdý kovový krunýř jen vylámou (0,5×).'
+            },
+            'bug->fairy': {
+                en: 'Woodland fairies live in peaceful harmony with tiny bugs (0.5×).',
+                cz: 'Víly žijí v lese v harmonii s drobným hmyzem (0,5×).'
+            },
+
+            // ROCK
+            'rock->fire': {
+                en: 'Campfires are ringed with stones—rocks smother and contain fire (2×).',
+                cz: 'Kameny se staví ohniště – kámen oheň bezpečně udrží i udusí (2×).'
+            },
+            'rock->ice': {
+                en: 'A heavy boulder smashes brittle ice into tiny shards (2×).',
+                cz: 'Těžký balvan roztříští křehký led na tisíc kousků (2×).'
+            },
+            'rock->fighting': {
+                en: 'A trained fighter blocks or smashes incoming rocks (0.5×).',
+                cz: 'Trénovaný bojovník útok kamenem vykryje nebo rozbije (0,5×).'
+            },
+            'rock->ground': {
+                en: 'A rock sinking into soft earth has its impact cushioned by the soil (0.5×).',
+                cz: 'Kámen zapadne do hlíny a měkká půda náraz ztlumí (0,5×).'
+            },
+            'rock->flying': {
+                en: '"Kill two birds with one stone"—slingshots and stones bring down flyers (2×).',
+                cz: '„Zabít dvě mouchy (ptáky) jednou ranou (kamenem)“ – prak je postrach ptáků (2×).'
+            },
+            'rock->bug': {
+                en: 'Dropping a rock on a bug squashes it flat (2×).',
+                cz: 'Když na brouka spadne kámen, nezůstane z něj nic (2×).'
+            },
+            'rock->steel': {
+                en: 'Stone chips away against hardened steel tools and armor (0.5×).',
+                cz: 'Kámen se o tvrdou ocel jen odštípne (0,5×).'
+            },
+
+            // GHOST
+            'ghost->normal': {
+                en: 'Ordinary humans cannot see or touch ghosts—zero effect (0×).',
+                cz: 'Obyčejný člověk ducha nevidí ani se ho nemůže dotknout – nulový účinek (0×).'
+            },
+            'ghost->psychic': {
+                en: 'Fear of ghosts and the supernatural overwhelms the rational mind (2×).',
+                cz: 'Strach z duchů a nadpřirozena dokáže zcela ovládnout lidskou mysl (2×).'
+            },
+            'ghost->ghost': {
+                en: 'Only another supernatural spirit can fully strike a ghost (2×).',
+                cz: 'Jen nadpřirozený duch dokáže naplno zasáhnout jiného ducha (2×).'
+            },
+            'ghost->dark': {
+                en: 'Shadows and evil are Dark’s domain; ghosts hold no advantage there (0.5×).',
+                cz: 'Temnota a stíny jsou domovem zla, duchové v nich nemají převahu (0,5×).'
+            },
+
+            // DRAGON
+            'dragon->dragon': {
+                en: 'Only the raw might of another dragon can rival a dragon (2×).',
+                cz: 'Jen síla pravého draka dokáže porazit jiného draka (2×).'
+            },
+            'dragon->steel': {
+                en: 'A knight clad in steel armor withstands dragon claws and breath (0.5×).',
+                cz: 'Rytíř v ocelovém brnění dokáže odrazit dračí útok (0,5×).'
+            },
+            'dragon->fairy': {
+                en: 'In fairy tales, magic and fairies always vanquish evil dragons—total immunity (0×).',
+                cz: 'V pohádkách víly a kouzla vždycky přemůžou zlé draky – úplná imunita (0×).'
+            },
+
+            // DARK
+            'dark->fighting': {
+                en: 'An honorable martial artist refuses to fall for underhanded tricks (0.5×).',
+                cz: 'Čestný bojovník se nenechá zastrašit podlými triky (0,5×).'
+            },
+            'dark->psychic': {
+                en: 'Nightmares and fear of the dark shatter psychic concentration (2×).',
+                cz: 'Strach ze tmy a noční můry ničí soustředění psychiky (2×).'
+            },
+            'dark->ghost': {
+                en: 'Dark magic binds and consumes wandering spirits (2×).',
+                cz: 'Temná magie dokáže spoutat a pohltit i bloudící duchy (2×).'
+            },
+            'dark->dark': {
+                en: 'Villains know each other’s dirty tricks too well (0.5×).',
+                cz: 'Zlo na zlo neplatí – padouši se navzájem dobře znají (0,5×).'
+            },
+            'dark->fairy': {
+                en: 'Pure fairy light easily banishes shadows and malice (0.5×).',
+                cz: 'Světlo a dobrota víl snadno zaženou temnotu (0,5×).'
+            },
+
+            // STEEL
+            'steel->fire': {
+                en: 'Fire heats and weakens metal, leaving steel ineffective (0.5×).',
+                cz: 'Oheň kov rozžhaví a oslabí, ocel proti němu neuspěje (0,5×).'
+            },
+            'steel->water': {
+                en: 'Water rusts metal and cushions heavy metallic blows (0.5×).',
+                cz: 'Voda způsobuje rezavění kovu a tlumí jeho nárazy (0,5×).'
+            },
+            'steel->electric': {
+                en: 'Metal conducts electricity rather than harming it (0.5×).',
+                cz: 'Kov je vodič, který elektřině neublíží, jen ji nechá projít (0,5×).'
+            },
+            'steel->ice': {
+                en: 'Steel ice picks and skates carve effortlessly through solid ice (2×).',
+                cz: 'Ocelový cepín nebo brusle snadno rozsekají led (2×).'
+            },
+            'steel->rock': {
+                en: 'Steel pickaxes and jackhammers break stone into rubble (2×).',
+                cz: 'Ocelové krumpáče a sbíječky drtí skálu na prach (2×).'
+            },
+            'steel->steel': {
+                en: 'Steel clashing against steel just rings loudly with little damage (0.5×).',
+                cz: 'Ocel na ocel – jen hlasité cinknutí bez větší škody (0,5×).'
+            },
+            'steel->fairy': {
+                en: 'In classic folklore, "cold iron" repels and breaks fairy magic (2×).',
+                cz: 'Podle starých legend studené železo ruší kouzla víl (2×).'
+            },
+
+            // FAIRY
+            'fairy->fire': {
+                en: 'Delicate fairy magic fades in the intense heat of flames (0.5×).',
+                cz: 'Kouzla víl v žáru plamenů slábnou a mizí (0,5×).'
+            },
+            'fairy->fighting': {
+                en: 'Enchantment easily outmaneuvers pure physical brawn (2×).',
+                cz: 'Magie snadno přelstí hrubou fyzickou sílu bojovníka (2×).'
+            },
+            'fairy->poison': {
+                en: 'Toxins and industrial pollution overwhelm delicate fairies (0.5×).',
+                cz: 'Jedy a znečištění jsou pro křehké víly velkou překážkou (0,5×).'
+            },
+            'fairy->dragon': {
+                en: 'Fairy-tale magic is the natural bane of mighty dragons (2×).',
+                cz: 'Kouzlo víl je přirozeným přemožitelem mocných draků (2×).'
+            },
+            'fairy->dark': {
+                en: 'Radiant fairy light dispels darkness and evil (2×).',
+                cz: 'Čisté světlo víl rozptýlí každou temnotu (2×).'
+            },
+            'fairy->steel': {
+                en: 'Cold iron and modern technology resist fairy-tale spells (0.5×).',
+                cz: 'Studené železo a moderní technika odolávají pohádkové magii (0,5×).'
+            }
+        };
+
+        /**
+         * 4. UI TRANSLATION DICTIONARY (ENGLISH DEFAULT & CZECH)
+         */
+        const I18N = {
+            en: {
+                pageTitle: 'PokéType Mastery — Gen 9 Type Effectiveness Quiz',
+                headerSubtitle: 'Gen 9 • All 18 Types',
+                typeChartBtn: 'Type Chart',
+                menuBtn: 'Menu',
+                menuBadge: 'Training Simulator • Gen IX',
+                menuTitle: 'Master Pokémon Type Matchups',
+                menuDesc: 'Test your knowledge of all 18 types (324 combinations). Whenever you miss a question, you\'ll get a tailored <strong class="text-slate-200">mnemonic memory tip</strong> so you never forget it again.',
+                mode1Title: 'All Effectiveness & Ineffectiveness',
+                mode1Count: '130 questions',
+                mode1Desc: 'Focused strictly on every matchup that deals <strong class="text-emerald-400">2×</strong>, <strong class="text-amber-400">0.5×</strong>, or <strong class="text-slate-300">0×</strong> damage (excluding neutral 1×).',
+                mode2Title: 'Quick Practice',
+                mode2Count: '25 questions',
+                mode2Desc: 'Random selection of 25 non-neutral (<strong class="text-emerald-400">2×</strong>, <strong class="text-amber-400">0.5×</strong>, <strong class="text-slate-300">0×</strong>) matchups for a fast warm-up session.',
+                mode3Title: 'Complete 18 × 18 Matrix',
+                mode3Count: '324 questions',
+                mode3Desc: 'Every single Attacker → Defender pair including normal effectiveness (<strong class="text-sky-300">1×</strong>). The ultimate mastery test.',
+                mode4Title: 'Mistake Review',
+                mode4CountZero: '0 missed',
+                mode4CountSome: (n) => `${n} missed`,
+                mode4DescLocked: 'Unlocks automatically after you miss any matchup so you can drill your weak spots.',
+                mode4DescUnlocked: 'Practice only the matchups you previously missed (shuffled order & choices).',
+                menuFooterShuffle: '🔀 Both question order and answer choices shuffle every run',
+                menuFooterKeys: '⌨️ Keyboard shortcuts: <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300">1–4</kbd> &amp; <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300">Enter</kbd>',
+                quizQuestionLabel: 'Question',
+                quizScoreTitle: 'Correct answers',
+                quizWrongTitle: 'Wrong answers',
+                quizPromptHeading: 'What is the effectiveness of this attack?',
+                quizAttackerLabel: '⚔️ Attacking Type',
+                quizDefenderLabel: '🛡️ Defending Type',
+                choices: {
+                    2:   { label: '2×',   desc: 'Super effective' },
+                    1:   { label: '1×',   desc: 'Normal effectiveness' },
+                    0.5: { label: '0.5×', desc: 'Not very effective' },
+                    0:   { label: '0×',   desc: 'No effect / Immune' }
+                },
+                mnemonicHeader: 'Mnemonic Memory Tip:',
+                correctTitle: 'Correct!',
+                correctStreakTitle: (s) => `Correct! ${s} in a row 🔥`,
+                wrongTitle: 'Incorrect!',
+                wrongCorrectIs: (att, def, multStr) => `Correct effectiveness (<span class="text-white">${att} ➔ ${def}</span>) is: <span class="text-emerald-400 underline decoration-emerald-500/50 underline-offset-4">${multStr}</span>`,
+                nextQuestionBtn: 'Next Question',
+                showResultsBtn: 'Show Results',
+                resultTitle: 'Training Complete!',
+                sub100: 'Absolute perfection! You are a true Pokémon Champion!',
+                sub80: 'Outstanding result! You really know your type matchups.',
+                sub50: 'Solid foundation! Review your missed matchups below and aim for 100%.',
+                subLow: 'Practice makes perfect! Drill your missed matchups to lock them in.',
+                statAccuracy: 'Accuracy',
+                statCorrect: 'Correct',
+                statStreak: 'Best Streak',
+                btnRetryMistakes: (n) => `<span>🎯</span><span>Practice Missed Matchups (${n})</span>`,
+                btnRestartMode: '<span>🔄</span><span>Restart (New Shuffle)</span>',
+                btnBackMenu: 'Main Menu',
+                mistakesHeading: '<span>📋</span> Missed Matchups &amp; Memory Tips:',
+                yourAnsLabel: 'Yours:',
+                rightAnsLabel: 'Correct:',
+                modalTitle: 'Complete Type Chart (Gen 9)',
+                modalSubtitle: 'Rows = Attacking Type • Columns = Defending Type',
+                tableCorner: 'Atk \\ Def',
+                footerText: 'PokéType Mastery • Complete Gen 9 Matrix (Scarlet & Violet)',
+                neutralFallback: (att, def) => `There is no special physical or elemental advantage or resistance between ${att} and ${def}, so the attack deals standard damage (1×).`
+            },
+            cz: {
+                pageTitle: 'PokéType Mastery — Interaktivní Test Typů (9. generace)',
+                headerSubtitle: '9. generace • Všech 18 typů',
+                typeChartBtn: 'Tabulka typů',
+                menuBtn: 'Menu',
+                menuBadge: 'Tréninkový simulátor • Gen IX',
+                menuTitle: 'Ovládni typové výhody a slabiny Pokémonů',
+                menuDesc: 'Otestuj své znalosti všech 18 typů (324 kombinací). Při každé chybě dostaneš chytrou <strong class="text-slate-200">mnemotechnickou pomůcku</strong>, díky které už daný vztah nikdy nezapomeneš.',
+                mode1Title: 'Všechny efektivity a neefektivity',
+                mode1Count: '130 otázek',
+                mode1Desc: 'Zaměřeno čistě na všechny kombinace, které dávají <strong class="text-emerald-400">2×</strong>, <strong class="text-amber-400">0,5×</strong> nebo <strong class="text-slate-300">0×</strong> poškození (bez neutrálních 1×).',
+                mode2Title: 'Rychlý trénink',
+                mode2Count: '25 otázek',
+                mode2Desc: 'Náhodný výběr 25 ne-neutrálních (<strong class="text-emerald-400">2×</strong>, <strong class="text-amber-400">0,5×</strong>, <strong class="text-slate-300">0×</strong>) kombinací pro rychlé rozcvičení.',
+                mode3Title: 'Kompletní matice 18 × 18',
+                mode3Count: '324 otázek',
+                mode3Desc: 'Úplně každá dvojice útočník → obránce včetně normálního poškození (<strong class="text-sky-300">1×</strong>). Ultimátní zkouška mistra.',
+                mode4Title: 'Procvičení chyb',
+                mode4CountZero: '0 chyb',
+                mode4CountSome: (n) => `${n} chyb`,
+                mode4DescLocked: 'Odemkne se automaticky po první chybné odpovědi, abys mohl procvičit své slabiny.',
+                mode4DescUnlocked: 'Procvič si pouze ty kombinace, ve kterých jsi dříve chyboval (náhodné pořadí).',
+                menuFooterShuffle: '🔀 Otázky i pořadí odpovědí se vždy náhodně míchají',
+                menuFooterKeys: '⌨️ Ovládání i klávesnicí: <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300">1–4</kbd> a <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300">Enter</kbd>',
+                quizQuestionLabel: 'Otázka',
+                quizScoreTitle: 'Správné odpovědi',
+                quizWrongTitle: 'Chybné odpovědi',
+                quizPromptHeading: 'Jakou účinnost má útok na obránce?',
+                quizAttackerLabel: '⚔️ Útočící typ',
+                quizDefenderLabel: '🛡️ Bránící se typ',
+                choices: {
+                    2:   { label: '2×',   desc: 'Super efektivní' },
+                    1:   { label: '1×',   desc: 'Normální poškození' },
+                    0.5: { label: '0,5×', desc: 'Málo efektivní' },
+                    0:   { label: '0×',   desc: 'Žádný účinek / Imunita' }
+                },
+                mnemonicHeader: 'Paměťová pomůcka:',
+                correctTitle: 'Správně!',
+                correctStreakTitle: (s) => `Správně! Série ${s} v řadě 🔥`,
+                wrongTitle: 'Špatná odpověď!',
+                wrongCorrectIs: (att, def, multStr) => `Správná účinnost (<span class="text-white">${att} ➔ ${def}</span>) je: <span class="text-emerald-400 underline decoration-emerald-500/50 underline-offset-4">${multStr}</span>`,
+                nextQuestionBtn: 'Další otázka',
+                showResultsBtn: 'Zobrazit výsledky',
+                resultTitle: 'Trénink dokončen!',
+                sub100: 'Absolutní dokonalost! Jsi skutečný Pokémon šampion!',
+                sub80: 'Vynikající výsledek! Typové tabulky máš v malíku.',
+                sub50: 'Dobrý základ! Projdi si chyby níže a příště to dáš na 100 %.',
+                subLow: 'Trénink dělá mistra! Zkus si procvičit hlavně své chybné odpovědi.',
+                statAccuracy: 'Úspěšnost',
+                statCorrect: 'Správně',
+                statStreak: 'Nejdelší série',
+                btnRetryMistakes: (n) => `<span>🎯</span><span>Procvičit chybné odpovědi (${n})</span>`,
+                btnRestartMode: '<span>🔄</span><span>Spustit znovu</span>',
+                btnBackMenu: 'Hlavní menu',
+                mistakesHeading: '<span>📋</span> Přehled chybných odpovědí a pomůcek:',
+                yourAnsLabel: 'Tvá:',
+                rightAnsLabel: 'Správně:',
+                modalTitle: 'Kompletní matice typů (9. generace)',
+                modalSubtitle: 'Řádky = Útočící typ • Sloupce = Bránící se typ',
+                tableCorner: 'Útok \\ Obrana',
+                footerText: 'PokéType Mastery • Kompletní matice 9. generace (Scarlet & Violet)',
+                neutralFallback: (att, def) => `Mezi typem ${att} a ${def} neexistuje žádná přirozená fyzikální ani magická výhoda či odolnost, proto útok způsobí standardní poškození (1×).`
+            }
+        };
+
+        /**
+         * 5. BASE ANSWER CHOICE DEFINITIONS
+         */
+        const BASE_CHOICES = [
+            { value: 2,   badgeClass: 'text-emerald-400', borderHover: 'hover:border-emerald-500/70' },
+            { value: 1,   badgeClass: 'text-sky-400',     borderHover: 'hover:border-sky-500/70' },
+            { value: 0.5, badgeClass: 'text-amber-400',   borderHover: 'hover:border-amber-500/70' },
+            { value: 0,   badgeClass: 'text-slate-300',   borderHover: 'hover:border-slate-400/70' }
+        ];
+
+        /**
+         * 6. APPLICATION STATE (DEFAULT LANGUAGE = 'en')
+         */
+        let state = {
+            lang: 'en',
+            mode: 'non-neutral',
+            questions: [],
+            currentIndex: 0,
+            score: 0,
+            wrongCount: 0,
+            streak: 0,
+            maxStreak: 0,
+            mistakes: [],
+            savedMistakePool: [], // Stores unique missed matchups across sessions for Mode 4
+            answeredCurrent: false,
+            lastSelectedIndex: null,
+            lastSelectedValue: null,
+            currentOptions: []
+        };
+
+        /**
+         * Helper Functions
+         */
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function getEffectiveness(attackerId, defenderId) {
+            const overrides = CHART_OVERRIDES[attackerId];
+            if (overrides && Object.prototype.hasOwnProperty.call(overrides, defenderId)) {
+                return overrides[defenderId];
+            }
+            return 1;
+        }
+
+        function getTypeName(typeObj, lang = state.lang) {
+            return lang === 'cz' ? typeObj.cz : typeObj.en;
+        }
+
+        function getSecondaryTypeName(typeObj, lang = state.lang) {
+            return lang === 'cz' ? typeObj.en : typeObj.cz;
+        }
+
+        function getMnemonic(attackerId, defenderId, lang = state.lang) {
+            const key = `${attackerId}->${defenderId}`;
+            if (MNEMONICS[key]) {
+                return MNEMONICS[key][lang];
+            }
+            const att = TYPE_MAP[attackerId];
+            const def = TYPE_MAP[defenderId];
+            return I18N[lang].neutralFallback(getTypeName(att, lang), getTypeName(def, lang));
+        }
+
+        function formatMultiplierShort(val, lang = state.lang) {
+            if (val === 0.5) return lang === 'cz' ? '0,5×' : '0.5×';
+            return `${val}×`;
+        }
+
+        function formatMultiplierFull(val, lang = state.lang) {
+            const c = I18N[lang].choices[val];
+            return `${c.label} (${c.desc})`;
+        }
+
+        /**
+         * Language Switching Logic (Live update across all screens)
+         */
+        function setLanguage(newLang) {
+            if (newLang !== 'en' && newLang !== 'cz') return;
+            state.lang = newLang;
+            document.documentElement.lang = newLang === 'cz' ? 'cs' : 'en';
+
+            // Update switcher pill styling
+            const btnEn = document.getElementById('lang-btn-en');
+            const btnCz = document.getElementById('lang-btn-cz');
+            if (newLang === 'en') {
+                btnEn.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all cursor-pointer bg-rose-500 text-white shadow';
+                btnCz.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all cursor-pointer text-slate-400 hover:text-white';
+            } else {
+                btnCz.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all cursor-pointer bg-rose-500 text-white shadow';
+                btnEn.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all cursor-pointer text-slate-400 hover:text-white';
+            }
+
+            applyTranslations();
+
+            // Re-render active view seamlessly without losing progress
+            const quizVisible = !document.getElementById('screen-quiz').classList.contains('hidden');
+            const resultsVisible = !document.getElementById('screen-results').classList.contains('hidden');
+
+            if (quizVisible && state.questions.length > 0) {
+                renderQuestion(true); // preserveCurrentOrder = true
+            }
+            if (resultsVisible) {
+                renderResultsContent();
+            }
+            if (tableRendered) {
+                buildReferenceTable();
+            }
+        }
+
+        function applyTranslations() {
+            const t = I18N[state.lang];
+            document.title = t.pageTitle;
+            document.getElementById('header-subtitle').textContent = t.headerSubtitle;
+            document.getElementById('btn-reference-label').textContent = t.typeChartBtn;
+            document.getElementById('btn-home').textContent = t.menuBtn;
+
+            // Menu screen
+            document.getElementById('menu-badge').textContent = t.menuBadge;
+            document.getElementById('menu-title').textContent = t.menuTitle;
+            document.getElementById('menu-desc').innerHTML = t.menuDesc;
+
+            document.getElementById('mode1-title').textContent = t.mode1Title;
+            document.getElementById('mode1-count').textContent = t.mode1Count;
+            document.getElementById('mode1-desc').innerHTML = t.mode1Desc;
+
+            document.getElementById('mode2-title').textContent = t.mode2Title;
+            document.getElementById('mode2-count').textContent = t.mode2Count;
+            document.getElementById('mode2-desc').innerHTML = t.mode2Desc;
+
+            document.getElementById('mode3-title').textContent = t.mode3Title;
+            document.getElementById('mode3-count').textContent = t.mode3Count;
+            document.getElementById('mode3-desc').innerHTML = t.mode3Desc;
+
+            document.getElementById('mode4-title').textContent = t.mode4Title;
+            updateMode4MenuCard();
+
+            document.getElementById('menu-footer-shuffle').innerHTML = t.menuFooterShuffle;
+            document.getElementById('menu-footer-keys').innerHTML = t.menuFooterKeys;
+
+            // Quiz labels
+            document.getElementById('quiz-question-label').textContent = t.quizQuestionLabel;
+            document.getElementById('quiz-score-wrap').title = t.quizScoreTitle;
+            document.getElementById('quiz-wrong-wrap').title = t.quizWrongTitle;
+            document.getElementById('quiz-prompt-heading').textContent = t.quizPromptHeading;
+            document.getElementById('quiz-attacker-label').textContent = t.quizAttackerLabel;
+            document.getElementById('quiz-defender-label').textContent = t.quizDefenderLabel;
+            document.getElementById('mnemonic-label').innerHTML = `<span>💡</span> <span>${t.mnemonicHeader}</span>`;
+
+            // Results labels
+            document.getElementById('result-title').textContent = t.resultTitle;
+            document.getElementById('stat-accuracy-label').textContent = t.statAccuracy;
+            document.getElementById('stat-correct-label').textContent = t.statCorrect;
+            document.getElementById('stat-streak-label').textContent = t.statStreak;
+            document.getElementById('btn-restart-mode').innerHTML = t.btnRestartMode;
+            document.getElementById('btn-back-menu').textContent = t.btnBackMenu;
+            document.getElementById('mistakes-heading').innerHTML = t.mistakesHeading;
+
+            // Modal & Footer
+            document.getElementById('modal-title').textContent = t.modalTitle;
+            document.getElementById('modal-subtitle').textContent = t.modalSubtitle;
+            document.getElementById('app-footer').textContent = t.footerText;
+        }
+
+        function updateMode4MenuCard() {
+            const t = I18N[state.lang];
+            const btn = document.getElementById('menu-mode4-btn');
+            const countBadge = document.getElementById('mode4-count');
+            const desc = document.getElementById('mode4-desc');
+            const arrow = document.getElementById('menu-mode4-arrow');
+            const title = document.getElementById('mode4-title');
+
+            const count = state.savedMistakePool.length;
+            if (count > 0) {
+                btn.disabled = false;
+                btn.className = 'group text-left p-5 rounded-2xl bg-gradient-to-r from-amber-950/40 to-slate-800/70 hover:from-amber-950/65 hover:to-slate-800 border border-amber-500/40 hover:border-amber-400/70 transition-all duration-200 flex items-center justify-between gap-4 shadow-lg cursor-pointer';
+                title.className = 'font-bold text-base sm:text-lg text-white group-hover:text-amber-300 transition';
+                countBadge.className = 'px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-xs font-mono font-bold';
+                countBadge.textContent = t.mode4CountSome(count);
+                desc.className = 'text-slate-300 text-xs sm:text-sm mt-1';
+                desc.textContent = t.mode4DescUnlocked;
+                arrow.className = 'text-amber-400 group-hover:translate-x-1 transition-all text-xl font-bold';
+                arrow.textContent = '→';
+            } else {
+                btn.disabled = true;
+                btn.className = 'group text-left p-5 rounded-2xl bg-slate-900/60 border border-slate-800 opacity-55 transition-all duration-200 flex items-center justify-between gap-4';
+                title.className = 'font-bold text-base sm:text-lg text-slate-300';
+                countBadge.className = 'px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 text-xs font-mono font-bold';
+                countBadge.textContent = t.mode4CountZero;
+                desc.className = 'text-slate-500 text-xs sm:text-sm mt-1';
+                desc.textContent = t.mode4DescLocked;
+                arrow.className = 'text-slate-600 text-xl font-bold';
+                arrow.textContent = '🔒';
+            }
+        }
+
+        /**
+         * Question Set Builders & Quiz Lifecycle
+         */
+        function buildAllCombinations() {
+            const all = [];
+            for (const att of TYPES) {
+                for (const def of TYPES) {
+                    const eff = getEffectiveness(att.id, def.id);
+                    all.push({
+                        attacker: att,
+                        defender: def,
+                        multiplier: eff
+                    });
+                }
+            }
+            return all;
+        }
+
+        function startQuiz(mode, customQuestions = null) {
+            state.mode = mode;
+            state.currentIndex = 0;
+            state.score = 0;
+            state.wrongCount = 0;
+            state.streak = 0;
+            state.maxStreak = 0;
+            state.mistakes = [];
+            state.answeredCurrent = false;
+            state.lastSelectedIndex = null;
+            state.lastSelectedValue = null;
+
+            if (customQuestions) {
+                state.questions = shuffleArray(customQuestions);
+            } else {
+                const all = buildAllCombinations();
+                if (mode === 'non-neutral') {
+                    state.questions = shuffleArray(all.filter(q => q.multiplier !== 1));
+                } else if (mode === 'all') {
+                    state.questions = shuffleArray(all);
+                } else if (mode === 'quick') {
+                    // 25 random non-neutral (2×, 0.5×, 0×) matchups
+                    state.questions = shuffleArray(all.filter(q => q.multiplier !== 1)).slice(0, 25);
+                }
+            }
+
+            document.getElementById('screen-menu').classList.add('hidden');
+            document.getElementById('screen-results').classList.add('hidden');
+            document.getElementById('screen-quiz').classList.remove('hidden');
+            document.getElementById('btn-home').classList.remove('hidden');
+
+            renderQuestion(false);
+        }
+
+        function restartSameMode() {
+            if (state.mode === 'mistakes' && state.savedMistakePool.length > 0) {
+                retrySavedMistakes();
+            } else {
+                startQuiz(state.mode === 'mistakes' ? 'non-neutral' : state.mode);
+            }
+        }
+
+        function retryMistakes() {
+            if (state.mistakes.length === 0) return;
+            const retryList = state.mistakes.map(m => ({
+                attacker: m.attacker,
+                defender: m.defender,
+                multiplier: m.multiplier
+            }));
+            startQuiz('mistakes', retryList);
+        }
+
+        function retrySavedMistakes() {
+            if (state.savedMistakePool.length === 0) return;
+            const retryList = state.savedMistakePool.map(m => ({
+                attacker: m.attacker,
+                defender: m.defender,
+                multiplier: m.multiplier
+            }));
+            startQuiz('mistakes', retryList);
+        }
+
+        function returnToMenu() {
+            updateMode4MenuCard();
+            document.getElementById('screen-quiz').classList.add('hidden');
+            document.getElementById('screen-results').classList.add('hidden');
+            document.getElementById('screen-menu').classList.remove('hidden');
+            document.getElementById('btn-home').classList.add('hidden');
+        }
+
+        /**
+         * Render Current Question & Shuffled Choices
+         */
+        function renderQuestion(preserveCurrentOrder = false) {
+            const q = state.questions[state.currentIndex];
+            const total = state.questions.length;
+            const t = I18N[state.lang];
+
+            document.getElementById('quiz-progress-text').textContent = `${state.currentIndex + 1} / ${total}`;
+            document.getElementById('quiz-score').textContent = state.score;
+            document.getElementById('quiz-wrong').textContent = state.wrongCount;
+            document.getElementById('quiz-streak').textContent = state.streak;
+
+            const pct = (state.currentIndex / total) * 100;
+            document.getElementById('quiz-progress-bar').style.width = `${Math.max(2, pct)}%`;
+
+            renderTypeBadge('attacker-badge', q.attacker);
+            renderTypeBadge('defender-badge', q.defender);
+
+            if (!preserveCurrentOrder) {
+                state.answeredCurrent = false;
+                state.lastSelectedIndex = null;
+                state.lastSelectedValue = null;
+                state.currentOptions = shuffleArray(BASE_CHOICES);
+            }
+
+            const optionsContainer = document.getElementById('options-container');
+            optionsContainer.innerHTML = '';
+
+            state.currentOptions.forEach((opt, idx) => {
+                const choiceText = t.choices[opt.value];
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.id = `option-btn-${idx}`;
+                btn.onclick = () => handleAnswer(opt.value, idx);
+                btn.className = `option-btn group relative p-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border-2 border-slate-800 ${opt.borderHover} transition-all duration-150 flex items-center justify-between text-left cursor-pointer active:scale-[0.99]`;
+
+                btn.innerHTML = `
+                    <div class="flex items-center gap-3.5">
+                        <span class="w-7 h-7 rounded-lg bg-slate-800 group-hover:bg-slate-700 border border-slate-700 text-slate-400 font-mono text-xs font-bold flex items-center justify-center shrink-0">
+                            ${idx + 1}
+                        </span>
+                        <div>
+                            <div class="font-mono font-black text-xl sm:text-2xl ${opt.badgeClass} leading-none mb-1">
+                                ${choiceText.label}
+                            </div>
+                            <div class="text-xs sm:text-sm font-medium text-slate-300">
+                                ${choiceText.desc}
+                            </div>
+                        </div>
+                    </div>
+                    <span class="status-indicator text-lg font-bold"></span>
+                `;
+                optionsContainer.appendChild(btn);
+            });
+
+            if (preserveCurrentOrder && state.answeredCurrent) {
+                applyAnswerVisualState(state.lastSelectedValue, state.lastSelectedIndex);
+            } else {
+                document.getElementById('feedback-box').classList.add('hidden');
+            }
+        }
+
+        function renderTypeBadge(elementId, typeObj) {
+            const el = document.getElementById(elementId);
+            el.style.backgroundColor = typeObj.color;
+            const lightBgTypes = ['electric', 'ice', 'rock'];
+            const isLight = lightBgTypes.includes(typeObj.id);
+
+            const primaryName = getTypeName(typeObj, state.lang);
+            const secondaryName = getSecondaryTypeName(typeObj, state.lang);
+
+            el.innerHTML = `
+                <div class="text-3xl sm:text-4xl mb-1.5 drop-shadow">${typeObj.icon}</div>
+                <div class="font-black text-lg sm:text-xl tracking-tight ${isLight ? 'text-slate-950' : 'text-white'}" style="${isLight ? 'text-shadow: none;' : ''}">
+                    ${primaryName}
+                </div>
+                <div class="text-xs font-bold uppercase tracking-wider opacity-85 ${isLight ? 'text-slate-900' : 'text-white/90'}" style="${isLight ? 'text-shadow: none;' : ''}">
+                    (${secondaryName})
+                </div>
+            `;
+        }
+
+        /**
+         * Evaluate User Answer & Show Mnemonic Tip
+         */
+        function handleAnswer(selectedValue, selectedIndex) {
+            if (state.answeredCurrent) return;
+            state.answeredCurrent = true;
+            state.lastSelectedValue = selectedValue;
+            state.lastSelectedIndex = selectedIndex;
+
+            const q = state.questions[state.currentIndex];
+            const isCorrect = selectedValue === q.multiplier;
+
+            if (isCorrect) {
+                state.score++;
+                state.streak++;
+                if (state.streak > state.maxStreak) state.maxStreak = state.streak;
+
+                // Remove from savedMistakePool if mastered during practice
+                state.savedMistakePool = state.savedMistakePool.filter(
+                    m => !(m.attacker.id === q.attacker.id && m.defender.id === q.defender.id)
+                );
+            } else {
+                state.wrongCount++;
+                state.streak = 0;
+                const mistakeRecord = {
+                    attacker: q.attacker,
+                    defender: q.defender,
+                    multiplier: q.multiplier,
+                    userAnswer: selectedValue
+                };
+                state.mistakes.push(mistakeRecord);
+
+                // Add to persistent session mistake pool if not already present
+                const exists = state.savedMistakePool.some(
+                    m => m.attacker.id === q.attacker.id && m.defender.id === q.defender.id
+                );
+                if (!exists) {
+                    state.savedMistakePool.push(mistakeRecord);
+                }
+            }
+
+            document.getElementById('quiz-score').textContent = state.score;
+            document.getElementById('quiz-wrong').textContent = state.wrongCount;
+            document.getElementById('quiz-streak').textContent = state.streak;
+
+            applyAnswerVisualState(selectedValue, selectedIndex);
+        }
+
+        function applyAnswerVisualState(selectedValue, selectedIndex) {
+            const q = state.questions[state.currentIndex];
+            const isCorrect = selectedValue === q.multiplier;
+            const t = I18N[state.lang];
+
+            state.currentOptions.forEach((opt, idx) => {
+                const btn = document.getElementById(`option-btn-${idx}`);
+                btn.disabled = true;
+                btn.classList.remove('hover:bg-slate-800', 'cursor-pointer');
+
+                const indicator = btn.querySelector('.status-indicator');
+
+                if (opt.value === q.multiplier) {
+                    btn.classList.remove('border-slate-800', 'bg-slate-900/90');
+                    btn.classList.add('border-emerald-500', 'bg-emerald-950/50');
+                    indicator.textContent = '✓';
+                    indicator.classList.add('text-emerald-400');
+                } else if (idx === selectedIndex && !isCorrect) {
+                    btn.classList.remove('border-slate-800', 'bg-slate-900/90');
+                    btn.classList.add('border-rose-500', 'bg-rose-950/50');
+                    indicator.textContent = '✕';
+                    indicator.classList.add('text-rose-400');
+                } else {
+                    btn.classList.add('opacity-45');
+                }
+            });
+
+            const feedbackBox = document.getElementById('feedback-box');
+            const feedbackIcon = document.getElementById('feedback-icon');
+            const feedbackTitle = document.getElementById('feedback-title');
+            const feedbackCorrectAns = document.getElementById('feedback-correct-answer');
+            const feedbackMnemonic = document.getElementById('feedback-mnemonic');
+            const btnNext = document.getElementById('btn-next');
+
+            feedbackBox.classList.remove('hidden', 'bg-emerald-950/40', 'border-emerald-500/40', 'bg-rose-950/40', 'border-rose-500/40');
+            feedbackMnemonic.textContent = getMnemonic(q.attacker.id, q.defender.id, state.lang);
+
+            if (isCorrect) {
+                feedbackBox.classList.add('bg-emerald-950/40', 'border-emerald-500/40');
+                feedbackIcon.className = 'w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+                feedbackIcon.textContent = '✓';
+                feedbackTitle.className = 'font-extrabold text-base sm:text-lg mb-1 text-emerald-400';
+                feedbackTitle.textContent = state.streak >= 3 ? t.correctStreakTitle(state.streak) : t.correctTitle;
+                feedbackCorrectAns.classList.add('hidden');
+            } else {
+                feedbackBox.classList.add('bg-rose-950/40', 'border-rose-500/40');
+                feedbackIcon.className = 'w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30';
+                feedbackIcon.textContent = '✕';
+                feedbackTitle.className = 'font-extrabold text-base sm:text-lg mb-1 text-rose-400';
+                feedbackTitle.textContent = t.wrongTitle;
+                feedbackCorrectAns.classList.remove('hidden');
+                feedbackCorrectAns.innerHTML = t.wrongCorrectIs(
+                    getTypeName(q.attacker),
+                    getTypeName(q.defender),
+                    formatMultiplierFull(q.multiplier, state.lang)
+                );
+            }
+
+            const isLast = state.currentIndex === state.questions.length - 1;
+            btnNext.innerHTML = isLast
+                ? `<span>${t.showResultsBtn}</span><span>🏆</span>`
+                : `<span>${t.nextQuestionBtn}</span><span>➔</span>`;
+        }
+
+        function nextQuestion() {
+            if (!state.answeredCurrent) return;
+
+            if (state.currentIndex < state.questions.length - 1) {
+                state.currentIndex++;
+                renderQuestion(false);
+            } else {
+                showResults();
+            }
+        }
+
+        /**
+         * Results Screen Rendering
+         */
+        function showResults() {
+            document.getElementById('screen-quiz').classList.add('hidden');
+            document.getElementById('screen-results').classList.remove('hidden');
+            renderResultsContent();
+        }
+
+        function renderResultsContent() {
+            const t = I18N[state.lang];
+            const total = state.questions.length;
+            const percent = Math.round((state.score / total) * 100);
+
+            document.getElementById('result-percent').textContent = `${percent}%`;
+            document.getElementById('result-correct').textContent = `${state.score}/${total}`;
+            document.getElementById('result-max-streak').textContent = state.maxStreak;
+
+            const trophy = document.getElementById('result-trophy');
+            const subtitle = document.getElementById('result-subtitle');
+
+            if (percent === 100) {
+                trophy.textContent = '👑';
+                subtitle.textContent = t.sub100;
+            } else if (percent >= 80) {
+                trophy.textContent = '🏆';
+                subtitle.textContent = t.sub80;
+            } else if (percent >= 50) {
+                trophy.textContent = '⭐';
+                subtitle.textContent = t.sub50;
+            } else {
+                trophy.textContent = '📘';
+                subtitle.textContent = t.subLow;
+            }
+
+            const btnRetryMistakes = document.getElementById('btn-retry-mistakes');
+            const mistakesSection = document.getElementById('mistakes-section');
+            const mistakesList = document.getElementById('mistakes-list');
+
+            if (state.mistakes.length > 0) {
+                btnRetryMistakes.classList.remove('hidden');
+                btnRetryMistakes.innerHTML = t.btnRetryMistakes(state.mistakes.length);
+                mistakesSection.classList.remove('hidden');
+
+                mistakesList.innerHTML = state.mistakes.map(m => `
+                    <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 flex flex-col gap-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 font-bold text-sm sm:text-base">
+                                <span class="px-2.5 py-1 rounded-lg text-white text-xs" style="background-color: ${m.attacker.color}; text-shadow: 0 1px 2px rgba(0,0,0,0.5);">
+                                    ${m.attacker.icon} ${getTypeName(m.attacker)}
+                                </span>
+                                <span class="text-slate-500">➔</span>
+                                <span class="px-2.5 py-1 rounded-lg text-white text-xs" style="background-color: ${m.defender.color}; text-shadow: 0 1px 2px rgba(0,0,0,0.5);">
+                                    ${m.defender.icon} ${getTypeName(m.defender)}
+                                </span>
+                            </div>
+                            <div class="text-xs font-mono">
+                                <span class="text-rose-400 line-through mr-2">${t.yourAnsLabel} ${formatMultiplierShort(m.userAnswer)}</span>
+                                <span class="text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/30">
+                                    ${t.rightAnsLabel} ${formatMultiplierShort(m.multiplier)}
+                                </span>
+                            </div>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-300 bg-slate-950/60 p-2.5 rounded-xl border border-white/5">
+                            💡 ${getMnemonic(m.attacker.id, m.defender.id, state.lang)}
+                        </p>
+                    </div>
+                `).join('');
+            } else {
+                btnRetryMistakes.classList.add('hidden');
+                mistakesSection.classList.add('hidden');
+            }
+        }
+
+        /**
+         * 18x18 Reference Table Modal
+         */
+        let tableRendered = false;
+        function toggleReferenceModal(show) {
+            const modal = document.getElementById('reference-modal');
+            if (show) {
+                if (!tableRendered) {
+                    buildReferenceTable();
+                    tableRendered = true;
+                }
+                modal.classList.remove('hidden');
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        function buildReferenceTable() {
+            const t = I18N[state.lang];
+            const container = document.getElementById('reference-table-container');
+            let html = '<table class="w-full border-collapse text-center text-xs font-mono">';
+
+            html += `<thead><tr><th class="p-1.5 bg-slate-950 text-slate-400 border border-slate-800 sticky left-0 z-10">${t.tableCorner}</th>`;
+            for (const def of TYPES) {
+                const name = getTypeName(def);
+                html += `<th class="p-1.5 border border-slate-800 text-white" style="background-color: ${def.color}; text-shadow: 0 1px 2px rgba(0,0,0,0.6);" title="${name}">
+                    <div>${def.icon}</div>
+                    <div class="text-[10px] font-sans font-bold">${name.slice(0, 3)}</div>
+                </th>`;
+            }
+            html += '</tr></thead><tbody>';
+
+            for (const att of TYPES) {
+                const attName = getTypeName(att);
+                html += `<tr>
+                    <th class="p-1.5 border border-slate-800 text-left text-white font-sans font-bold whitespace-nowrap sticky left-0 z-10" style="background-color: ${att.color}; text-shadow: 0 1px 2px rgba(0,0,0,0.6);">
+                        ${att.icon} ${attName}
+                    </th>`;
+
+                for (const def of TYPES) {
+                    const eff = getEffectiveness(att.id, def.id);
+                    let cellClass = 'bg-slate-900/60 text-slate-600';
+                    let text = '·';
+                    if (eff === 2) {
+                        cellClass = 'bg-emerald-500/25 text-emerald-300 font-black';
+                        text = '2×';
+                    } else if (eff === 0.5) {
+                        cellClass = 'bg-rose-500/20 text-rose-300 font-bold';
+                        text = '½';
+                    } else if (eff === 0) {
+                        cellClass = 'bg-slate-800 text-slate-300 font-black';
+                        text = '0';
+                    }
+                    html += `<td class="p-1.5 border border-slate-800/80 ${cellClass}" title="${attName} ➔ ${getTypeName(def)}: ${formatMultiplierShort(eff)}">${text}</td>`;
+                }
+                html += '</tr>';
+            }
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        /**
+         * Keyboard Shortcuts (1-4 for options, Enter/Space for Next, Escape for Modal)
+         */
+        document.addEventListener('keydown', (e) => {
+            const quizVisible = !document.getElementById('screen-quiz').classList.contains('hidden');
+            const modalVisible = !document.getElementById('reference-modal').classList.contains('hidden');
+
+            if (modalVisible) {
+                if (e.key === 'Escape') toggleReferenceModal(false);
+                return;
+            }
+
+            if (!quizVisible) return;
+
+            if (!state.answeredCurrent) {
+                if (['1', '2', '3', '4'].includes(e.key)) {
+                    const idx = parseInt(e.key, 10) - 1;
+                    if (state.currentOptions[idx]) {
+                        handleAnswer(state.currentOptions[idx].value, idx);
+                    }
+                }
+            } else {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    nextQuestion();
+                }
+            }
+        });
+
+        // Initialize default language (English) on page load
+        setLanguage('en');
+    </script>
+</body>
+</html>
