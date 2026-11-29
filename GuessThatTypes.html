@@ -1,0 +1,1749 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PokéType Identifier — Guess the Pokémon's Type (Gen 1–9)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.25s ease-out forwards',
+                        'slide-up': 'slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { opacity: '0', transform: 'translateY(10px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #0b0f19;
+            background-image:
+                radial-gradient(at 0% 0%, rgba(16, 185, 129, 0.13) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(99, 102, 241, 0.14) 0px, transparent 50%);
+            min-height: 100vh;
+        }
+
+        .pokedex-card {
+            background: rgba(17, 24, 39, 0.88);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
+        }
+
+        .specimen-stage {
+            background:
+                radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.18) 0%, rgba(30, 41, 59, 0.55) 55%, rgba(15, 23, 42, 0.94) 100%);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .pokemon-artwork {
+            filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.6));
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        .type-pill {
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 3px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        .type-pill-light {
+            text-shadow: none;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 3px 8px rgba(0, 0, 0, 0.3);
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="text-slate-100 antialiased selection:bg-emerald-500 selection:text-white flex flex-col justify-between">
+
+    <!-- Top Pokédex Navigation Bar -->
+    <header class="w-full border-b border-slate-800/80 bg-slate-900/75 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <!-- Brand / Logo -->
+            <div class="flex items-center gap-3 cursor-pointer shrink-0" onclick="returnToMenu()">
+                <div class="flex items-center gap-1.5">
+                    <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-300 border-2 border-white shadow-md shadow-emerald-500/30 flex items-center justify-center">
+                        <div class="w-2 h-2 rounded-full bg-white/85 -translate-x-0.5 -translate-y-0.5"></div>
+                    </div>
+                    <div class="w-2.5 h-2.5 rounded-full bg-rose-500 border border-rose-300/50"></div>
+                    <div class="w-2.5 h-2.5 rounded-full bg-amber-400 border border-amber-200/50"></div>
+                    <div class="w-2.5 h-2.5 rounded-full bg-sky-400 border border-sky-200/50"></div>
+                </div>
+                <div>
+                    <h1 id="brand-title" class="font-extrabold text-base sm:text-lg tracking-tight text-white leading-none">
+                        PokéType <span class="text-emerald-400">Identifier</span>
+                    </h1>
+                    <p id="header-subtitle" class="text-[11px] text-slate-400 font-medium mt-0.5">
+                        Gen I–IX • Single &amp; Dual-Type Quiz
+                    </p>
+                </div>
+            </div>
+
+            <!-- Right Controls: EN / CZ Switcher + Menu Button -->
+            <div class="flex items-center gap-2">
+                <!-- Prominent EN / CZ Language Switcher Pill -->
+                <div role="group" aria-label="Language Switcher" class="inline-flex items-center p-0.5 rounded-xl bg-slate-950/90 border border-slate-700/90 shadow-inner">
+                    <button id="lang-btn-en" type="button" onclick="setLanguage('en')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all cursor-pointer">
+                        EN
+                    </button>
+                    <button id="lang-btn-cz" type="button" onclick="setLanguage('cz')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all cursor-pointer">
+                        CZ
+                    </button>
+                </div>
+
+                <button id="btn-home" type="button" onclick="returnToMenu()" class="hidden px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-semibold border border-slate-700 transition cursor-pointer">
+                    Menu
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="w-full max-w-3xl mx-auto px-4 py-6 sm:py-9 flex-grow flex flex-col justify-center">
+
+        <!-- 1. MAIN MENU & CONFIGURATION SCREEN -->
+        <section id="screen-menu" class="pokedex-card rounded-3xl p-6 sm:p-9 animate-fade-in">
+            <div class="text-center max-w-xl mx-auto mb-7">
+                <span id="menu-badge" class="inline-block px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-bold uppercase tracking-wider mb-3">
+                    Pokédex Type Analyzer • #0001–#1025
+                </span>
+                <h2 id="menu-title" class="text-2xl sm:text-4xl font-black text-white tracking-tight mb-2.5">
+                    Identify the Pokémon's Type
+                </h2>
+                <p id="menu-desc" class="text-slate-400 text-sm sm:text-base leading-relaxed">
+                    Inspect a Pokémon's name and official artwork across all 9 generations, then identify its exact single or dual-type combination. Miss one? Get a tailored <strong class="text-slate-200">Memory Tip</strong> explaining its visual and elemental traits!
+                </p>
+            </div>
+
+            <!-- Step 1: Quiz Mode Selector -->
+            <div class="mb-6">
+                <label id="label-quiz-mode" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">
+                    1. Answer Mode
+                </label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button id="qmode-choices-btn" type="button" onclick="selectQuizMode('choices')" class="p-4 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-xl bg-emerald-500/20 border border-emerald-500/30 text-2xl flex items-center justify-center shrink-0">
+                            🎯
+                        </div>
+                        <div>
+                            <div id="qmode-choices-title" class="font-extrabold text-sm sm:text-base text-white">4 Choices</div>
+                            <div id="qmode-choices-desc" class="text-xs text-slate-400 mt-0.5">Pick the exact type or dual-type from 4 shuffled options</div>
+                        </div>
+                    </button>
+
+                    <button id="qmode-builder-btn" type="button" onclick="selectQuizMode('builder')" class="p-4 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-xl bg-indigo-500/20 border border-indigo-500/30 text-2xl flex items-center justify-center shrink-0">
+                            🧩
+                        </div>
+                        <div>
+                            <div id="qmode-builder-title" class="font-extrabold text-sm sm:text-base text-white">Type Builder (1–2 Types)</div>
+                            <div id="qmode-builder-desc" class="text-xs text-slate-400 mt-0.5">Select 1 or 2 types freely from all 18 elements</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 2: Generation Filter Pills -->
+            <div class="mb-6">
+                <div class="flex items-center justify-between mb-2.5">
+                    <label id="label-gen-filter" class="block text-xs font-bold uppercase tracking-wider text-slate-400">
+                        2. Select Generation / Region
+                    </label>
+                    <span id="selected-pool-count" class="text-xs font-mono font-bold text-emerald-400">
+                        1,025 Pokémon in pool
+                    </span>
+                </div>
+                <div id="gen-pills-container" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+            <!-- Step 3: Session Length Selector -->
+            <div class="mb-7">
+                <label id="label-q-count" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">
+                    3. Session Length
+                </label>
+                <div id="count-pills-container" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-col sm:flex-row gap-3 mb-5">
+                <button id="btn-start-quiz" type="button" onclick="startQuiz()" class="flex-1 py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-black text-base sm:text-lg shadow-xl shadow-emerald-600/25 transition-all flex items-center justify-center gap-2.5 cursor-pointer active:scale-[0.99]">
+                    <span>🚀</span>
+                    <span id="btn-start-text">Start Type Quiz</span>
+                </button>
+
+                <button id="btn-menu-practice-missed" type="button" onclick="startMistakePractice()" class="hidden py-4 px-5 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 font-extrabold text-sm sm:text-base transition-all flex items-center justify-center gap-2 cursor-pointer">
+                    <span>🎯</span>
+                    <span id="btn-menu-missed-text">Practice Missed (0)</span>
+                </button>
+            </div>
+
+            <!-- Footer Hints -->
+            <div class="pt-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                <span id="menu-footer-shuffle">🔀 Pokémon order &amp; answer choices shuffle every run</span>
+                <span id="menu-footer-keys">⌨️ Shortcuts: <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300">1–4</kbd> &amp; <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300">Enter</kbd></span>
+            </div>
+        </section>
+
+        <!-- 2. QUIZ SCREEN -->
+        <section id="screen-quiz" class="hidden pokedex-card rounded-3xl p-5 sm:p-8 animate-fade-in">
+            <!-- Top Progress & Stats Bar -->
+            <div class="mb-5">
+                <div class="flex items-center justify-between text-xs sm:text-sm font-semibold mb-2">
+                    <div class="flex items-center gap-2">
+                        <span id="quiz-question-label" class="text-slate-400">Pokémon</span>
+                        <span id="quiz-progress-text" class="font-mono text-white bg-slate-800 px-2.5 py-0.5 rounded-lg border border-slate-700">1 / 25</span>
+                        <span id="quiz-gen-tag" class="hidden sm:inline-block px-2 py-0.5 rounded-md bg-slate-800/90 text-slate-300 text-xs font-semibold border border-slate-700/80">Gen I</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span id="quiz-accuracy-badge" class="hidden sm:inline-block font-mono text-xs text-sky-400 bg-sky-500/10 border border-sky-500/25 px-2 py-0.5 rounded-lg">
+                            100%
+                        </span>
+                        <span id="quiz-score-wrap" class="text-emerald-400 flex items-center gap-1" title="Correct">
+                            ✓ <span id="quiz-score" class="font-mono">0</span>
+                        </span>
+                        <span id="quiz-wrong-wrap" class="text-rose-400 flex items-center gap-1" title="Wrong">
+                            ✕ <span id="quiz-wrong" class="font-mono">0</span>
+                        </span>
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-400 border border-amber-500/30 font-mono text-xs">
+                            🔥 <span id="quiz-streak">0</span>
+                        </span>
+                    </div>
+                </div>
+                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden p-0.5 border border-slate-700/50">
+                    <div id="quiz-progress-bar" class="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-sky-400 rounded-full transition-all duration-300" style="width: 4%;"></div>
+                </div>
+            </div>
+
+            <!-- Pokémon Specimen Showcase Card -->
+            <div class="specimen-stage border border-slate-700/80 rounded-2xl p-4 sm:p-6 mb-5 flex flex-col items-center justify-center">
+                <!-- Top Info Row -->
+                <div class="w-full flex items-center justify-between gap-2 mb-2">
+                    <span id="stage-dex-badge" class="px-2.5 py-1 rounded-lg bg-slate-950/80 border border-white/10 font-mono text-xs font-extrabold text-emerald-300">
+                        #0001
+                    </span>
+                    <span id="stage-prompt-pill" class="px-2.5 py-1 rounded-lg bg-slate-950/80 border border-white/10 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                        What is this Pokémon's type?
+                    </span>
+                </div>
+
+                <!-- Artwork Container -->
+                <div class="relative flex items-center justify-center w-44 h-44 sm:w-52 sm:h-52 my-1">
+                    <div id="artwork-loader" class="hidden absolute inset-0 flex flex-col items-center justify-center gap-2 z-20">
+                        <div class="w-10 h-10 border-4 border-emerald-400/30 border-t-emerald-400 rounded-full animate-spin"></div>
+                        <span id="loader-text" class="text-[11px] font-semibold text-slate-400">Scanning Pokédex...</span>
+                    </div>
+                    <img
+                        id="pokemon-image"
+                        src=""
+                        alt="Pokémon Artwork"
+                        class="pokemon-artwork w-40 h-40 sm:w-48 sm:h-48 object-contain"
+                    />
+                </div>
+
+                <!-- Pokémon Name & Genus Tag -->
+                <div class="text-center mt-1">
+                    <h3 id="pokemon-name-display" class="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                        Bulbasaur
+                    </h3>
+                    <p id="pokemon-genus-display" class="text-xs font-medium text-slate-400 mt-0.5 min-h-[1rem]">
+                    </p>
+                </div>
+
+                <!-- Network Error Retry Banner (Hidden unless network fails) -->
+                <div id="network-error-banner" class="hidden mt-3 p-3 rounded-xl bg-rose-950/80 border border-rose-500/40 text-center">
+                    <p id="network-error-text" class="text-xs text-rose-200 mb-2">Failed to load Pokémon data from PokéAPI.</p>
+                    <button id="btn-retry-fetch" type="button" onclick="retryCurrentFetch()" class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer">
+                        Retry
+                    </button>
+                </div>
+            </div>
+
+            <!-- MODE A: 4 Shuffled Type Combination Buttons -->
+            <div id="mode-choices-area" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                <!-- Populated dynamically -->
+            </div>
+
+            <!-- MODE B: 18-Type Interactive Type Builder -->
+            <div id="mode-builder-area" class="hidden mb-4">
+                <!-- Selected Types Preview Bar -->
+                <div class="bg-slate-950/75 border border-slate-800 rounded-2xl p-3.5 mb-3.5 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span id="builder-selected-label" class="text-xs font-bold uppercase tracking-wider text-slate-400 mr-1">
+                            Selected (1–2):
+                        </span>
+                        <div id="builder-selected-slots" class="flex items-center gap-2">
+                            <!-- Filled dynamically -->
+                        </div>
+                    </div>
+                    <button id="btn-builder-clear" type="button" onclick="clearBuilderSelection()" class="text-xs font-semibold text-slate-400 hover:text-white px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700 transition cursor-pointer">
+                        Clear
+                    </button>
+                </div>
+
+                <!-- All 18 Type Toggle Buttons Grid -->
+                <div id="builder-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-4">
+                    <!-- Populated dynamically -->
+                </div>
+
+                <!-- Confirm Answer Button -->
+                <button id="btn-builder-confirm" type="button" onclick="submitBuilderAnswer()" disabled class="w-full py-3.5 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:border-slate-700 text-white font-extrabold text-sm sm:text-base shadow-lg transition flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed">
+                    <span>✓</span>
+                    <span id="btn-builder-confirm-text">Confirm Answer</span>
+                </button>
+            </div>
+
+            <!-- Feedback & Rich Memory Tip Card -->
+            <div id="feedback-box" class="hidden rounded-2xl p-5 mt-5 border animate-slide-up">
+                <div class="flex items-start gap-3.5">
+                    <div id="feedback-icon" class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 font-bold">
+                    </div>
+                    <div class="flex-grow min-w-0">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                            <h4 id="feedback-title" class="font-extrabold text-base sm:text-lg"></h4>
+                            <span id="feedback-dex-region" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-lg bg-slate-950/70 text-slate-300 border border-white/10"></span>
+                        </div>
+
+                        <!-- Correct Type Combination Badges -->
+                        <div class="mb-3">
+                            <span id="feedback-correct-label" class="block text-xs font-semibold text-slate-300 mb-1.5">
+                                Exact Type Combination:
+                            </span>
+                            <div id="feedback-correct-types" class="flex flex-wrap items-center gap-2"></div>
+                        </div>
+
+                        <!-- Memory Tip Box -->
+                        <div class="bg-slate-950/65 border border-white/10 rounded-xl p-3.5 text-sm leading-relaxed text-slate-200">
+                            <div id="tip-header" class="text-xs font-bold uppercase tracking-wider text-amber-400 mb-1 flex items-center gap-1.5">
+                                <span>💡</span> <span>Memory Tip:</span>
+                            </div>
+                            <p id="feedback-tip" class="text-slate-200"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4 flex justify-end">
+                    <button id="btn-next" type="button" onclick="nextQuestion()" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-white hover:bg-slate-200 text-slate-900 font-extrabold text-sm sm:text-base shadow-lg transition flex items-center justify-center gap-2 cursor-pointer">
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. RESULTS SUMMARY SCREEN -->
+        <section id="screen-results" class="hidden pokedex-card rounded-3xl p-6 sm:p-10 animate-fade-in">
+            <div class="text-center mb-8">
+                <div id="result-trophy" class="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-4xl shadow-xl shadow-emerald-500/20 mb-4">
+                    🏆
+                </div>
+                <h2 id="result-title" class="text-2xl sm:text-3xl font-black text-white mb-2">Type Quiz Complete!</h2>
+                <p id="result-subtitle" class="text-slate-400 text-sm sm:text-base">Great job, Trainer!</p>
+            </div>
+
+            <!-- Stats Grid -->
+            <div class="grid grid-cols-3 gap-3 sm:gap-4 mb-8">
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 text-center">
+                    <div id="stat-accuracy-label" class="text-xs text-slate-400 font-semibold uppercase mb-1">Accuracy</div>
+                    <div id="result-percent" class="text-2xl sm:text-3xl font-black text-sky-400 font-mono">0%</div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 text-center">
+                    <div id="stat-correct-label" class="text-xs text-slate-400 font-semibold uppercase mb-1">Correct</div>
+                    <div id="result-correct" class="text-2xl sm:text-3xl font-black text-emerald-400 font-mono">0/0</div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 text-center">
+                    <div id="stat-streak-label" class="text-xs text-slate-400 font-semibold uppercase mb-1">Best Streak</div>
+                    <div id="result-max-streak" class="text-2xl sm:text-3xl font-black text-amber-400 font-mono">0</div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-col sm:flex-row gap-3 mb-8">
+                <button id="btn-retry-mistakes" type="button" onclick="retryRoundMistakes()" class="hidden flex-1 py-3.5 px-5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm sm:text-base shadow-lg shadow-rose-600/25 transition flex items-center justify-center gap-2 cursor-pointer">
+                </button>
+                <button id="btn-restart-mode" type="button" onclick="startQuiz()" class="flex-1 py-3.5 px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm sm:text-base border border-slate-700 transition flex items-center justify-center gap-2 cursor-pointer">
+                </button>
+                <button id="btn-back-menu" type="button" onclick="returnToMenu()" class="py-3.5 px-5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-sm sm:text-base border border-slate-800 transition cursor-pointer">
+                    Main Menu
+                </button>
+            </div>
+
+            <!-- Missed Pokémon Breakdown -->
+            <div id="mistakes-section" class="hidden">
+                <h3 id="mistakes-heading" class="text-sm font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
+                </h3>
+                <div id="mistakes-list" class="space-y-3 max-h-[28rem] overflow-y-auto pr-1">
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer id="app-footer" class="text-center py-4 text-xs text-slate-500">
+        PokéType Identifier • Complete Gen I–IX Pokédex (#0001–#1025)
+    </footer>
+
+    <script>
+        /**
+         * 1. ALL 18 POKÉMON TYPES WITH OFFICIAL COLORS, ICONS, BILINGUAL NAMES & MNEMONIC TRAITS
+         */
+        const TYPES = {
+            normal: {
+                id: 'normal', en: 'Normal', cz: 'Normální', icon: '⚪', color: '#9099A1',
+                enHint: 'everyday mammals, birds, or creatures without an overt elemental affinity',
+                czHint: 'běžné savce, ptáky či tvory bez výrazného živlového prvku'
+            },
+            fire: {
+                id: 'fire', en: 'Fire', cz: 'Ohnivý', icon: '🔥', color: '#FF9C54',
+                enHint: 'warm red/orange palettes, visible flames, embers, volcanic heat, or combustion',
+                czHint: 'teplé červeno-oranžové zbarvení, plameny, uhlíky nebo sopečný žár'
+            },
+            water: {
+                id: 'water', en: 'Water', cz: 'Vodní', icon: '💧', color: '#4D90D5',
+                enHint: 'aquatic anatomy (fins, gills, shells, flippers) or blue ocean/river themes',
+                czHint: 'vodní anatomii (ploutve, žábry, krunýře) nebo modré mořské či říční motivy'
+            },
+            electric: {
+                id: 'electric', en: 'Electric', cz: 'Elektrický', icon: '⚡', color: '#F3D23B',
+                enHint: 'yellow/gold accents, lightning-bolt motifs, sparks, plugs, or static cheeks',
+                czHint: 'žluto-zlaté prvky, motivy blesků, jisker nebo elektrických výbojů'
+            },
+            grass: {
+                id: 'grass', en: 'Grass', cz: 'Travní', icon: '🌿', color: '#63BB5B',
+                enHint: 'leaves, vines, petals, seeds, moss, fungi, or botanical greenery',
+                czHint: 'listy, liány, květy, semínka, mech nebo rostlinné motivy'
+            },
+            ice: {
+                id: 'ice', en: 'Ice', cz: 'Ledový', icon: '❄️', color: '#74CEC0',
+                enHint: 'frost crystals, icicles, snow coats, glacial blue tones, or arctic fauna',
+                czHint: 'ledové krystaly, rampouchy, sníh nebo mrazivě světle modré odstíny'
+            },
+            fighting: {
+                id: 'fighting', en: 'Fighting', cz: 'Bojový', icon: '🥊', color: '#CE4069',
+                enHint: 'martial-arts stances, muscular limbs, belts, boxing gloves, or warrior honor',
+                czHint: 'bojový postoj, svalnaté končetiny, opasky nebo motivy válečníků'
+            },
+            poison: {
+                id: 'poison', en: 'Poison', cz: 'Jedovatý', icon: '☠️', color: '#AB6AC8',
+                enHint: 'violet/magenta toxic hues, venomous fangs, stingers, sludge, or noxious gas',
+                czHint: 'fialové či purpurové jedovaté odstíny, žihadla, jedové zuby nebo toxický plyn'
+            },
+            ground: {
+                id: 'ground', en: 'Ground', cz: 'Zemní', icon: '⛰️', color: '#D97746',
+                enHint: 'earthy brown/ochre tones, burrowing claws, mud, sand, or seismic weight',
+                czHint: 'zemitě hnědé či okrové barvy, hrabavé drápy, písek, bahno nebo vazbu na půdu'
+            },
+            flying: {
+                id: 'flying', en: 'Flying', cz: 'Létající', icon: '🪶', color: '#8FA8DD',
+                enHint: 'feathered wings, membranes, beaks, or airborne/wind-riding anatomy',
+                czHint: 'opeřená či blanitá křídla, zobák nebo schopnost vznášet se ve vzduchu'
+            },
+            psychic: {
+                id: 'psychic', en: 'Psychic', cz: 'Psychický', icon: '🔮', color: '#F97176',
+                enHint: 'mystical gems, third-eye motifs, levitation, hypnotic patterns, or cosmic mind power',
+                czHint: 'mystické drahokamy, motiv třetího oka, levitaci nebo telepatickou energii'
+            },
+            bug: {
+                id: 'bug', en: 'Bug', cz: 'Hmyzí', icon: '🐞', color: '#90C12C',
+                enHint: 'segmented exoskeletons, antennae, compound eyes, mandibles, or insect wings',
+                czHint: 'článkované tělo, tykadla, složené oči, kusadla nebo hmyzí křídla'
+            },
+            rock: {
+                id: 'rock', en: 'Rock', cz: 'Kamenný', icon: '🪨', color: '#C7B78B',
+                enHint: 'craggy stone plating, fossils, geodes, crystals, or rugged mineral shells',
+                czHint: 'hrubý kamenný pancíř, zkameněliny, geody, minerály nebo krystaly'
+            },
+            ghost: {
+                id: 'ghost', en: 'Ghost', cz: 'Duší', icon: '👻', color: '#5269AC',
+                enHint: 'spectral wisps, shadowy silhouettes, haunted objects, or eerie hollow eyes',
+                czHint: 'přízračné plamínky, stínovou siluetu, zakleté předměty nebo strašidelný výraz'
+            },
+            dragon: {
+                id: 'dragon', en: 'Dragon', cz: 'Dračí', icon: '🐉', color: '#0A6DC4',
+                enHint: 'reptilian scales, horns, draconic tails, wyvern wings, or mythical majesty',
+                czHint: 'plazí šupiny, rohy, mohutný dračí ocas nebo mýtický vzezření draka'
+            },
+            dark: {
+                id: 'dark', en: 'Dark', cz: 'Temný', icon: '🌑', color: '#5A5366',
+                enHint: 'black/charcoal fur, nocturnal predators, sly grins, or underhanded shadow themes',
+                czHint: 'černé či uhlově tmavé zbarvení, noční dravce, lstivý pohled nebo stíny'
+            },
+            steel: {
+                id: 'steel', en: 'Steel', cz: 'Ocelový', icon: '⚙️', color: '#5A8EA1',
+                enHint: 'metallic silver/iron armor, bolts, blades, gears, or magnetic mineral bodies',
+                czHint: 'kovový stříbrný pancíř, čepele, šrouby, ozubená kola nebo magnetické tělo'
+            },
+            fairy: {
+                id: 'fairy', en: 'Fairy', cz: 'Vílí', icon: '✨', color: '#EC8FE6',
+                enHint: 'pastel pink/white hues, ribbons, sparkles, sweet/folklore charm, or woodland magic',
+                czHint: 'pastelově růžové či bílé tóny, stuhy, třpytky nebo pohádkovou magii'
+            }
+        };
+
+        const TYPE_KEYS = Object.keys(TYPES);
+
+        /**
+         * Plausible decoy pairings for generating realistic distractors in Mode A ("4 Choices")
+         */
+        const RELATED_TYPES = {
+            normal:   ['fairy', 'flying', 'ground', 'fighting'],
+            fire:     ['fighting', 'ground', 'rock', 'dragon', 'ghost'],
+            water:    ['ice', 'ground', 'rock', 'flying', 'psychic'],
+            electric: ['steel', 'normal', 'flying', 'dragon', 'fighting'],
+            grass:    ['poison', 'bug', 'fairy', 'ground', 'ghost'],
+            ice:      ['water', 'fairy', 'psychic', 'rock', 'steel'],
+            fighting: ['normal', 'rock', 'steel', 'dark', 'fire'],
+            poison:   ['dark', 'bug', 'grass', 'ghost', 'ground'],
+            ground:   ['rock', 'steel', 'water', 'fighting', 'normal'],
+            flying:   ['normal', 'dragon', 'bug', 'psychic', 'fairy'],
+            psychic:  ['fairy', 'ghost', 'dark', 'steel', 'normal'],
+            bug:      ['poison', 'flying', 'grass', 'steel', 'rock'],
+            rock:     ['ground', 'steel', 'fire', 'fighting', 'water'],
+            ghost:    ['dark', 'psychic', 'poison', 'fire', 'fairy'],
+            dragon:   ['flying', 'ground', 'fire', 'steel', 'water'],
+            dark:     ['ghost', 'poison', 'fighting', 'normal', 'psychic'],
+            steel:    ['rock', 'ground', 'electric', 'psychic', 'fairy'],
+            fairy:    ['psychic', 'normal', 'grass', 'flying', 'ghost']
+        };
+
+        /**
+         * 2. GENERATION DEFINITIONS (ID RANGES & BILINGUAL LABELS)
+         */
+        const GENERATIONS = [
+            { id: 'all', min: 1,   max: 1025, enShort: 'All (1–9)',    czShort: 'Vše (1–9)',    enFull: 'All Generations (I–IX)', czFull: 'Všechny generace (I–IX)' },
+            { id: '1',   min: 1,   max: 151,  enShort: 'Gen I',        czShort: 'Gen I',        enFull: 'Gen I • Kanto',          czFull: 'Gen I • Kanto' },
+            { id: '2',   min: 152, max: 251,  enShort: 'Gen II',       czShort: 'Gen II',       enFull: 'Gen II • Johto',         czFull: 'Gen II • Johto' },
+            { id: '3',   min: 252, max: 386,  enShort: 'Gen III',      czShort: 'Gen III',      enFull: 'Gen III • Hoenn',        czFull: 'Gen III • Hoenn' },
+            { id: '4',   min: 387, max: 493,  enShort: 'Gen IV',       czShort: 'Gen IV',       enFull: 'Gen IV • Sinnoh',        czFull: 'Gen IV • Sinnoh' },
+            { id: '5',   min: 494, max: 649,  enShort: 'Gen V',        czShort: 'Gen V',        enFull: 'Gen V • Unova',          czFull: 'Gen V • Unova' },
+            { id: '6',   min: 650, max: 721,  enShort: 'Gen VI',       czShort: 'Gen VI',       enFull: 'Gen VI • Kalos',         czFull: 'Gen VI • Kalos' },
+            { id: '7',   min: 722, max: 809,  enShort: 'Gen VII',      czShort: 'Gen VII',      enFull: 'Gen VII • Alola',        czFull: 'Gen VII • Alola' },
+            { id: '8',   min: 810, max: 905,  enShort: 'Gen VIII',     czShort: 'Gen VIII',     enFull: 'Gen VIII • Galar/Hisui', czFull: 'Gen VIII • Galar/Hisui' },
+            { id: '9',   min: 906, max: 1025, enShort: 'Gen IX',       czShort: 'Gen IX',       enFull: 'Gen IX • Paldea',        czFull: 'Gen IX • Paldea' }
+        ];
+
+        function getGenByDexId(id) {
+            for (let i = 1; i < GENERATIONS.length; i++) {
+                if (id >= GENERATIONS[i].min && id <= GENERATIONS[i].max) {
+                    return GENERATIONS[i];
+                }
+            }
+            return GENERATIONS[1];
+        }
+
+        /**
+         * 3. SPECIAL POKÉMON NAME FORMATTER (HANDLES ALL 1,025 IDS CLEANLY)
+         */
+        const SPECIAL_POKEMON_NAMES = {
+            29: 'Nidoran♀',
+            32: 'Nidoran♂',
+            83: "Farfetch'd",
+            122: 'Mr. Mime',
+            250: 'Ho-Oh',
+            439: 'Mime Jr.',
+            474: 'Porygon-Z',
+            772: 'Type: Null',
+            782: 'Jangmo-o',
+            783: 'Hakamo-o',
+            784: 'Kommo-o',
+            785: 'Tapu Koko',
+            786: 'Tapu Lele',
+            787: 'Tapu Bulu',
+            788: 'Tapu Fini',
+            865: "Sirfetch'd",
+            866: 'Mr. Rime',
+            984: 'Great Tusk',
+            985: 'Scream Tail',
+            986: 'Brute Bonnet',
+            987: 'Flutter Mane',
+            988: 'Slither Wing',
+            989: 'Sandy Shocks',
+            990: 'Iron Treads',
+            991: 'Iron Bundle',
+            992: 'Iron Hands',
+            993: 'Iron Jugulis',
+            994: 'Iron Moth',
+            995: 'Iron Thorns',
+            1001: 'Wo-Chien',
+            1002: 'Chien-Pao',
+            1003: 'Ting-Lu',
+            1004: 'Chi-Yu',
+            1005: 'Roaring Moon',
+            1006: 'Iron Valiant',
+            1009: 'Walking Wake',
+            1010: 'Iron Leaves',
+            1020: 'Gouging Fire',
+            1021: 'Raging Bolt',
+            1022: 'Iron Boulder',
+            1023: 'Iron Crown'
+        };
+
+        function formatPokemonDisplayName(rawSlug, id) {
+            if (SPECIAL_POKEMON_NAMES[id]) return SPECIAL_POKEMON_NAMES[id];
+            if (!rawSlug) return `Pokémon #${id}`;
+            return rawSlug
+                .split('-')
+                .map(part => part.charAt(0).toUpperCase() + part.slice(1))
+                .join(' ');
+        }
+
+        /**
+         * 4. UI TRANSLATION DICTIONARY (ENGLISH DEFAULT & CZECH)
+         */
+        const I18N = {
+            en: {
+                pageTitle: "PokéType Identifier — Guess the Pokémon's Type (Gen 1–9)",
+                brandHTML: `PokéType <span class="text-emerald-400">Identifier</span>`,
+                headerSubtitle: 'Gen I–IX • Single & Dual-Type Quiz',
+                menuBtn: 'Menu',
+                menuBadge: 'Pokédex Type Analyzer • #0001–#1025',
+                menuTitle: "Identify the Pokémon's Type",
+                menuDesc: 'Inspect a Pokémon\'s name and official artwork across all 9 generations, then identify its exact single or dual-type combination. Miss one? Get a tailored <strong class="text-slate-200">Memory Tip</strong> explaining its visual and elemental traits!',
+                labelQuizMode: '1. Answer Mode',
+                qmodeChoicesTitle: '4 Choices',
+                qmodeChoicesDesc: 'Pick the exact type or dual-type from 4 shuffled options',
+                qmodeBuilderTitle: 'Type Builder (1–2 Types)',
+                qmodeBuilderDesc: 'Select 1 or 2 types freely from all 18 elements',
+                labelGenFilter: '2. Select Generation / Region',
+                poolCount: (n) => `${n.toLocaleString()} Pokémon in pool`,
+                labelQCount: '3. Session Length',
+                count10: 'Quick 10',
+                count25: 'Standard 25',
+                count50: 'Marathon 50',
+                countAll: (n) => `All (${n})`,
+                btnStartText: 'Start Type Quiz',
+                btnMenuMissed: (n) => `Practice Missed (${n})`,
+                menuFooterShuffle: '🔀 Pokémon order &amp; answer choices shuffle every run',
+                menuFooterKeys: '⌨️ Shortcuts: <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300">1–4</kbd> &amp; <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300">Enter</kbd>',
+                quizQuestionLabel: 'Pokémon',
+                quizScoreTitle: 'Correct answers',
+                quizWrongTitle: 'Wrong answers',
+                stagePrompt: "What is this Pokémon's type?",
+                loaderText: 'Scanning Pokédex...',
+                networkErrorText: 'Could not reach PokéAPI for this Pokémon. Check your connection and retry.',
+                retryFetchBtn: 'Retry',
+                builderSelectedLabel: 'Selected (1–2):',
+                builderEmptySlot: 'Pick 1 or 2 types below',
+                builderClearBtn: 'Clear',
+                builderConfirmBtn: 'Confirm Answer',
+                feedbackCorrectLabel: 'Exact Type Combination:',
+                tipHeader: 'Memory Tip:',
+                correctTitle: 'Correct!',
+                correctStreakTitle: (s) => `Correct! ${s} in a row 🔥`,
+                wrongTitle: 'Not quite!',
+                nextQuestionBtn: 'Next Pokémon',
+                showResultsBtn: 'Show Results',
+                resultTitle: 'Type Quiz Complete!',
+                sub100: 'Flawless Pokédex analysis! You nailed every single type combination!',
+                sub80: 'Impressive trainer intuition! You know Pokémon typings inside out.',
+                sub50: 'Solid performance! Review your missed Pokémon below and drill them again.',
+                subLow: 'Keep studying! Use the Memory Tips below to master tricky dual-types.',
+                statAccuracy: 'Accuracy',
+                statCorrect: 'Correct',
+                statStreak: 'Best Streak',
+                btnRetryMistakes: (n) => `<span>🎯</span><span>Practice Missed Pokémon (${n})</span>`,
+                btnRestartMode: '<span>🔄</span><span>Play Again (New Shuffle)</span>',
+                btnBackMenu: 'Main Menu',
+                mistakesHeading: '<span>📋</span> Missed Pokémon &amp; Memory Tips:',
+                yourAnsLabel: 'Yours:',
+                rightAnsLabel: 'Correct:',
+                footerText: 'PokéType Identifier • Complete Gen I–IX Pokédex (#0001–#1025)'
+            },
+            cz: {
+                pageTitle: 'Poznej typ Pokémona — Test typů všech Pokémonů (Gen 1–9)',
+                brandHTML: `Poznej typ <span class="text-emerald-400">Pokémona</span>`,
+                headerSubtitle: 'Gen I–IX • Jednotypoví i dvou-typoví Pokémoni',
+                menuBtn: 'Menu',
+                menuBadge: 'Analýza Pokédexu • #0001–#1025',
+                menuTitle: 'Urči přesný typ Pokémona',
+                menuDesc: 'Podívej se na jméno a oficiální ilustraci Pokémona ze všech 9 generací a uhádni, zda má jeden typ nebo kombinaci dvou typů. Při chybě dostaneš chytrou <strong class="text-slate-200">paměťovou pomůcku</strong>!',
+                labelQuizMode: '1. Herní režim',
+                qmodeChoicesTitle: '4 možnosti',
+                qmodeChoicesDesc: 'Vyber přesný typ nebo dvojici typů ze 4 zamíchaných možností',
+                qmodeBuilderTitle: 'Skládání typů (1–2 typy)',
+                qmodeBuilderDesc: 'Naklikej libovolně 1 nebo 2 typy ze všech 18 elementů',
+                labelGenFilter: '2. Výběr generace / regionu',
+                poolCount: (n) => `${n.toLocaleString('cs-CZ')} Pokémonů ve výběru`,
+                labelQCount: '3. Délka testu',
+                count10: 'Rychlý 10',
+                count25: 'Standard 25',
+                count50: 'Maraton 50',
+                countAll: (n) => `Všichni (${n})`,
+                btnStartText: 'Spustit test typů',
+                btnMenuMissed: (n) => `Procvičit chyby (${n})`,
+                menuFooterShuffle: '🔀 Pořadí Pokémonů i odpovědí se vždy náhodně míchá',
+                menuFooterKeys: '⌨️ Klávesové zkratky: <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300">1–4</kbd> a <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300">Enter</kbd>',
+                quizQuestionLabel: 'Pokémon',
+                quizScoreTitle: 'Správné odpovědi',
+                quizWrongTitle: 'Chybné odpovědi',
+                stagePrompt: 'Jaký typ má tento Pokémon?',
+                loaderText: 'Načítám Pokédex...',
+                networkErrorText: 'Nepodařilo se načíst data z PokéAPI. Zkontroluj připojení a zkus to znovu.',
+                retryFetchBtn: 'Zkusit znovu',
+                builderSelectedLabel: 'Vybráno (1–2):',
+                builderEmptySlot: 'Vyber 1 nebo 2 typy níže',
+                builderClearBtn: 'Vymazat',
+                builderConfirmBtn: 'Potvrdit odpověď',
+                feedbackCorrectLabel: 'Správná kombinace typů:',
+                tipHeader: 'Jak si to zapamatovat:',
+                correctTitle: 'Správně!',
+                correctStreakTitle: (s) => `Správně! Série ${s} v řadě 🔥`,
+                wrongTitle: 'Špatná odpověď!',
+                nextQuestionBtn: 'Další Pokémon',
+                showResultsBtn: 'Zobrazit výsledky',
+                resultTitle: 'Test dokončen!',
+                sub100: 'Absolutní mistrovství Pokédexu! Uhodl jsi úplně každou kombinaci typů!',
+                sub80: 'Skvělý výkon! Typové kombinace Pokémonů máš opravdu v malíku.',
+                sub50: 'Dobrý základ! Projdi si chyby níže a příště to dáš ještě lépe.',
+                subLow: 'Trénink dělá mistra! Pomůcky níže ti pomohou zapamatovat si záludné dvoj-typy.',
+                statAccuracy: 'Úspěšnost',
+                statCorrect: 'Správně',
+                statStreak: 'Nejdelší série',
+                btnRetryMistakes: (n) => `<span>🎯</span><span>Procvičit chybné Pokémony (${n})</span>`,
+                btnRestartMode: '<span>🔄</span><span>Hrát znovu (nové zamíchání)</span>',
+                btnBackMenu: 'Hlavní menu',
+                mistakesHeading: '<span>📋</span> Chybní Pokémoni a paměťové pomůcky:',
+                yourAnsLabel: 'Tvá:',
+                rightAnsLabel: 'Správně:',
+                footerText: 'Poznej typ Pokémona • Kompletní Pokédex Gen I–IX (#0001–#1025)'
+            }
+        };
+
+        /**
+         * 5. APPLICATION STATE & POKÉAPI CACHE
+         */
+        const pokemonCache = new Map(); // id -> { id, name, types: [...], genusEn, color, habitat, flavorEn }
+        const inFlightRequests = new Map();
+
+        let state = {
+            lang: 'en',              // Default language = English
+            quizMode: 'choices',     // 'choices' | 'builder'
+            selectedGen: 'all',      // 'all' | '1'..'9'
+            questionCount: 25,       // 10 | 25 | 50 | 'all'
+            queueIds: [],            // Shuffled list of Pokédex IDs
+            currentIndex: 0,
+            score: 0,
+            wrongCount: 0,
+            streak: 0,
+            maxStreak: 0,
+            roundMistakes: [],       // Mistakes in current round
+            sessionMistakeIds: [],   // Persistent missed IDs across rounds
+            answeredCurrent: false,
+            currentPokemon: null,
+            currentOptions: [],      // Mode A: 4 type arrays (e.g. [['grass', 'poison'], ...])
+            selectedOptionIdx: null, // Mode A: index chosen by user
+            builderSelection: [],    // Mode B: 1 or 2 type strings selected by user
+            isMistakePractice: false
+        };
+
+        /**
+         * 6. HELPER FUNCTIONS
+         */
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function formatDexNumber(id) {
+            return `#${String(id).padStart(4, '0')}`;
+        }
+
+        function getArtworkUrl(id) {
+            return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
+        }
+
+        function getSpriteFallbackUrl(id) {
+            return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
+        }
+
+        function getOfflineSvgPlaceholder() {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+                <circle cx="100" cy="100" r="84" fill="#1e293b" stroke="#475569" stroke-width="8"/>
+                <path d="M16 100 H184" stroke="#475569" stroke-width="8"/>
+                <circle cx="100" cy="100" r="24" fill="#0f172a" stroke="#94a3b8" stroke-width="8"/>
+            </svg>`;
+            return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+        }
+
+        function getIdsForGen(genId) {
+            const genObj = GENERATIONS.find(g => g.id === genId) || GENERATIONS[0];
+            const ids = [];
+            for (let id = genObj.min; id <= genObj.max; id++) {
+                ids.push(id);
+            }
+            return ids;
+        }
+
+        // Order-independent canonical key for comparing type combinations (e.g. ['water','ground'] == ['ground','water'])
+        function canonicalTypeKey(typesArr) {
+            return [...typesArr].sort().join('+');
+        }
+
+        function areTypeCombosEqual(arrA, arrB) {
+            if (!arrA || !arrB || arrA.length !== arrB.length) return false;
+            return canonicalTypeKey(arrA) === canonicalTypeKey(arrB);
+        }
+
+        function renderTypeBadgesHTML(typesArr, lang = state.lang, size = 'md') {
+            if (!typesArr || typesArr.length === 0) return '';
+            const padClass = size === 'sm' ? 'px-2.5 py-0.5 text-[11px]' : 'px-3 py-1 text-xs sm:text-sm';
+            return typesArr.map(typeKey => {
+                const tInfo = TYPES[typeKey];
+                if (!tInfo) return '';
+                const label = lang === 'cz' ? tInfo.cz : tInfo.en;
+                const isLight = ['electric', 'ice', 'rock'].includes(typeKey);
+                return `
+                    <span class="inline-flex items-center gap-1.5 ${padClass} rounded-xl font-extrabold tracking-wide ${isLight ? 'text-slate-950 type-pill-light' : 'text-white type-pill'}"
+                          style="background-color: ${tInfo.color};">
+                        <span>${tInfo.icon}</span>
+                        <span>${label}</span>
+                    </span>
+                `;
+            }).join('');
+        }
+
+        function formatTypeComboText(typesArr, lang = state.lang) {
+            return typesArr
+                .map(k => (lang === 'cz' ? TYPES[k].cz : TYPES[k].en))
+                .join(' / ');
+        }
+
+        /**
+         * 7. POKÉAPI DATA FETCHER WITH CACHING & BACKGROUND PRELOADING
+         */
+        async function fetchPokemonData(id) {
+            if (pokemonCache.has(id)) {
+                return pokemonCache.get(id);
+            }
+            if (inFlightRequests.has(id)) {
+                return inFlightRequests.get(id);
+            }
+
+            const reqPromise = (async () => {
+                try {
+                    const [pokeRes, speciesRes] = await Promise.all([
+                        fetch(`https://pokeapi.co/api/v2/pokemon/${id}`),
+                        fetch(`https://pokeapi.co/api/v2/pokemon-species/${id}`).catch(() => null)
+                    ]);
+
+                    if (!pokeRes || !pokeRes.ok) {
+                        throw new Error(`HTTP ${pokeRes ? pokeRes.status : 'Network Error'}`);
+                    }
+
+                    const pokeData = await pokeRes.json();
+                    const types = pokeData.types
+                        .sort((a, b) => a.slot - b.slot)
+                        .map(entry => entry.type.name);
+
+                    let genusEn = '';
+                    let flavorEn = '';
+                    let colorName = '';
+                    let habitatName = '';
+
+                    if (speciesRes && speciesRes.ok) {
+                        const spData = await speciesRes.json();
+                        const enGenusObj = (spData.genera || []).find(g => g.language.name === 'en');
+                        const enFlavorObj = (spData.flavor_text_entries || []).find(f => f.language.name === 'en');
+                        genusEn = enGenusObj ? enGenusObj.genus : '';
+                        flavorEn = enFlavorObj
+                            ? enFlavorObj.flavor_text.replace(/[\n\f\r]+/g, ' ').replace(/\s+/g, ' ').trim()
+                            : '';
+                        colorName = spData.color ? spData.color.name : '';
+                        habitatName = spData.habitat ? spData.habitat.name : '';
+                    }
+
+                    const record = {
+                        id,
+                        name: formatPokemonDisplayName(pokeData.name, id),
+                        types,
+                        genusEn,
+                        flavorEn,
+                        colorName,
+                        habitatName
+                    };
+
+                    pokemonCache.set(id, record);
+                    inFlightRequests.delete(id);
+                    return record;
+                } catch (err) {
+                    inFlightRequests.delete(id);
+                    throw err;
+                }
+            })();
+
+            inFlightRequests.set(id, reqPromise);
+            return reqPromise;
+        }
+
+        function preloadUpcomingPokemon() {
+            const lookahead = 4;
+            for (let offset = 1; offset <= lookahead; offset++) {
+                const targetIdx = state.currentIndex + offset;
+                if (targetIdx < state.queueIds.length) {
+                    const nextId = state.queueIds[targetIdx];
+                    fetchPokemonData(nextId).catch(() => {});
+                    const img = new Image();
+                    img.src = getArtworkUrl(nextId);
+                }
+            }
+        }
+
+        /**
+         * 8. DYNAMIC BILINGUAL MEMORY TIP GENERATOR
+         */
+        function generateMemoryTip(pokemon, lang = state.lang) {
+            const t1 = TYPES[pokemon.types[0]];
+            const t2 = pokemon.types[1] ? TYPES[pokemon.types[1]] : null;
+            const dexStr = formatDexNumber(pokemon.id);
+            const genObj = getGenByDexId(pokemon.id);
+
+            if (lang === 'cz') {
+                const t1Name = t1.cz;
+                const t2Name = t2 ? t2.cz : null;
+                const intro = pokemon.genusEn
+                    ? `${pokemon.name} (${dexStr}, ${genObj.czShort} — „${pokemon.genusEn}“)`
+                    : `${pokemon.name} (${dexStr}, ${genObj.czShort})`;
+
+                if (!t2) {
+                    return `${intro} je čistě ${t1Name} typ. Všimni si vizuálních znaků typických pro tento element: ${t1.czHint}. Nemá žádný vedlejší typ.`;
+                } else {
+                    return `${intro} kombinuje ${t1Name} a ${t2Name} typ. Primární ${t1Name} typ prozrazují ${t1.czHint}, zatímco sekundární ${t2Name} typ doplňují ${t2.czHint}.`;
+                }
+            } else {
+                const t1Name = t1.en;
+                const t2Name = t2 ? t2.en : null;
+                const intro = pokemon.genusEn
+                    ? `${pokemon.name} (${dexStr}, ${genObj.enShort} — "${pokemon.genusEn}")`
+                    : `${pokemon.name} (${dexStr}, ${genObj.enShort})`;
+
+                if (!t2) {
+                    return `${intro} is a pure ${t1Name}-type Pokémon. Look for classic ${t1Name} design cues such as ${t1.enHint}, with no secondary typing.`;
+                } else {
+                    return `${intro} is a dual ${t1Name}/${t2Name} type. Its ${t1Name} side shows through ${t1.enHint}, while its secondary ${t2Name} typing comes from ${t2.enHint}.`;
+                }
+            }
+        }
+
+        /**
+         * 9. SMART DISTRACTOR GENERATOR FOR MODE A (4 CHOICES)
+         */
+        function generateFourTypeChoices(trueTypes) {
+            const seenKeys = new Set([canonicalTypeKey(trueTypes)]);
+            const options = [[...trueTypes]];
+
+            const addCandidate = (candidateArr) => {
+                if (!candidateArr || candidateArr.length === 0 || candidateArr.length > 2) return false;
+                if (candidateArr.length === 2 && candidateArr[0] === candidateArr[1]) return false;
+                const key = canonicalTypeKey(candidateArr);
+                if (seenKeys.has(key)) return false;
+                seenKeys.add(key);
+                options.push(candidateArr);
+                return true;
+            };
+
+            const t1 = trueTypes[0];
+            const t2 = trueTypes[1] || null;
+
+            if (t2) {
+                // True answer is Dual-Type (t1 / t2):
+                // 1) Pure t1 only (common trap: forgetting secondary type)
+                addCandidate([t1]);
+                // 2) Pure t2 only
+                addCandidate([t2]);
+                // 3) Keep t1, swap t2 for a plausible decoy
+                const decoysForT2 = shuffleArray(RELATED_TYPES[t2] || TYPE_KEYS);
+                for (const d of decoysForT2) {
+                    if (d !== t1 && d !== t2 && addCandidate([t1, d])) break;
+                }
+                // 4) Keep t2, swap t1 for a plausible decoy
+                const decoysForT1 = shuffleArray(RELATED_TYPES[t1] || TYPE_KEYS);
+                for (const d of decoysForT1) {
+                    if (d !== t1 && d !== t2 && addCandidate([d, t2])) break;
+                }
+            } else {
+                // True answer is Single-Type (t1):
+                // 1) Add plausible secondary type (t1 / decoy)
+                const decoys = shuffleArray(RELATED_TYPES[t1] || TYPE_KEYS);
+                for (const d of decoys) {
+                    if (d !== t1 && addCandidate([t1, d])) break;
+                }
+                // 2) Another plausible dual type with t1
+                for (const d of decoys) {
+                    if (d !== t1 && addCandidate([t1, d])) break;
+                }
+                // 3) Single related type
+                for (const d of decoys) {
+                    if (d !== t1 && addCandidate([d])) break;
+                }
+            }
+
+            // Fill any remaining slots with randomized plausible combinations
+            let safety = 0;
+            while (options.length < 4 && safety < 100) {
+                safety++;
+                const randA = TYPE_KEYS[Math.floor(Math.random() * TYPE_KEYS.length)];
+                if (Math.random() < 0.45) {
+                    addCandidate([randA]);
+                } else {
+                    const randB = TYPE_KEYS[Math.floor(Math.random() * TYPE_KEYS.length)];
+                    addCandidate([randA, randB]);
+                }
+            }
+
+            return shuffleArray(options.slice(0, 4));
+        }
+
+        /**
+         * 10. LANGUAGE SWITCHER & MENU UI CONTROLS
+         */
+        function setLanguage(newLang) {
+            if (newLang !== 'en' && newLang !== 'cz') return;
+            state.lang = newLang;
+            document.documentElement.lang = newLang === 'cz' ? 'cs' : 'en';
+
+            const btnEn = document.getElementById('lang-btn-en');
+            const btnCz = document.getElementById('lang-btn-cz');
+            if (newLang === 'en') {
+                btnEn.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all cursor-pointer bg-emerald-500 text-slate-950 shadow';
+                btnCz.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all cursor-pointer text-slate-400 hover:text-white';
+            } else {
+                btnCz.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all cursor-pointer bg-emerald-500 text-slate-950 shadow';
+                btnEn.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all cursor-pointer text-slate-400 hover:text-white';
+            }
+
+            applyTranslations();
+
+            // Refresh active quiz or results screen in-place without losing progress
+            const quizVisible = !document.getElementById('screen-quiz').classList.contains('hidden');
+            const resultsVisible = !document.getElementById('screen-results').classList.contains('hidden');
+
+            if (quizVisible && state.currentPokemon) {
+                renderLoadedQuestion(true);
+            }
+            if (resultsVisible) {
+                renderResultsContent();
+            }
+        }
+
+        function applyTranslations() {
+            const t = I18N[state.lang];
+            document.title = t.pageTitle;
+            document.getElementById('brand-title').innerHTML = t.brandHTML;
+            document.getElementById('header-subtitle').textContent = t.headerSubtitle;
+            document.getElementById('btn-home').textContent = t.menuBtn;
+
+            // Menu screen
+            document.getElementById('menu-badge').textContent = t.menuBadge;
+            document.getElementById('menu-title').textContent = t.menuTitle;
+            document.getElementById('menu-desc').innerHTML = t.menuDesc;
+
+            document.getElementById('label-quiz-mode').textContent = t.labelQuizMode;
+            document.getElementById('qmode-choices-title').textContent = t.qmodeChoicesTitle;
+            document.getElementById('qmode-choices-desc').textContent = t.qmodeChoicesDesc;
+            document.getElementById('qmode-builder-title').textContent = t.qmodeBuilderTitle;
+            document.getElementById('qmode-builder-desc').textContent = t.qmodeBuilderDesc;
+
+            document.getElementById('label-gen-filter').textContent = t.labelGenFilter;
+            document.getElementById('label-q-count').textContent = t.labelQCount;
+
+            document.getElementById('btn-start-text').textContent = t.btnStartText;
+            document.getElementById('menu-footer-shuffle').innerHTML = t.menuFooterShuffle;
+            document.getElementById('menu-footer-keys').innerHTML = t.menuFooterKeys;
+
+            renderQuizModeButtons();
+            renderGenPills();
+            renderCountPills();
+            updateMenuMistakeButton();
+
+            // Quiz labels
+            document.getElementById('quiz-question-label').textContent = t.quizQuestionLabel;
+            document.getElementById('quiz-score-wrap').title = t.quizScoreTitle;
+            document.getElementById('quiz-wrong-wrap').title = t.quizWrongTitle;
+            document.getElementById('stage-prompt-pill').textContent = t.stagePrompt;
+            document.getElementById('loader-text').textContent = t.loaderText;
+            document.getElementById('network-error-text').textContent = t.networkErrorText;
+            document.getElementById('btn-retry-fetch').textContent = t.retryFetchBtn;
+
+            document.getElementById('builder-selected-label').textContent = t.builderSelectedLabel;
+            document.getElementById('btn-builder-clear').textContent = t.builderClearBtn;
+            document.getElementById('btn-builder-confirm-text').textContent = t.builderConfirmBtn;
+
+            document.getElementById('feedback-correct-label').textContent = t.feedbackCorrectLabel;
+            document.getElementById('tip-header').innerHTML = `<span>💡</span> <span>${t.tipHeader}</span>`;
+
+            // Results labels
+            document.getElementById('result-title').textContent = t.resultTitle;
+            document.getElementById('stat-accuracy-label').textContent = t.statAccuracy;
+            document.getElementById('stat-correct-label').textContent = t.statCorrect;
+            document.getElementById('stat-streak-label').textContent = t.statStreak;
+            document.getElementById('btn-restart-mode').innerHTML = t.btnRestartMode;
+            document.getElementById('btn-back-menu').textContent = t.btnBackMenu;
+            document.getElementById('mistakes-heading').innerHTML = t.mistakesHeading;
+
+            // Footer
+            document.getElementById('app-footer').textContent = t.footerText;
+        }
+
+        function selectQuizMode(mode) {
+            state.quizMode = mode;
+            renderQuizModeButtons();
+        }
+
+        function renderQuizModeButtons() {
+            const choicesBtn = document.getElementById('qmode-choices-btn');
+            const builderBtn = document.getElementById('qmode-builder-btn');
+
+            if (state.quizMode === 'choices') {
+                choicesBtn.className = 'p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-950/35 text-left transition-all cursor-pointer flex items-center gap-3.5 shadow-lg shadow-emerald-500/10';
+                builderBtn.className = 'p-4 rounded-2xl border-2 border-slate-800 bg-slate-900/70 hover:border-slate-700 text-left transition-all cursor-pointer flex items-center gap-3.5 opacity-80 hover:opacity-100';
+            } else {
+                builderBtn.className = 'p-4 rounded-2xl border-2 border-indigo-500 bg-indigo-950/35 text-left transition-all cursor-pointer flex items-center gap-3.5 shadow-lg shadow-indigo-500/10';
+                choicesBtn.className = 'p-4 rounded-2xl border-2 border-slate-800 bg-slate-900/70 hover:border-slate-700 text-left transition-all cursor-pointer flex items-center gap-3.5 opacity-80 hover:opacity-100';
+            }
+        }
+
+        function selectGeneration(genId) {
+            state.selectedGen = genId;
+            renderGenPills();
+            renderCountPills();
+        }
+
+        function renderGenPills() {
+            const t = I18N[state.lang];
+            const container = document.getElementById('gen-pills-container');
+            container.innerHTML = GENERATIONS.map(g => {
+                const isSelected = state.selectedGen === g.id;
+                const label = state.lang === 'cz' ? g.czShort : g.enShort;
+                const sub = g.id === 'all' ? '#0001–1025' : `#${g.min}–${g.max}`;
+                return `
+                    <button type="button" onclick="selectGeneration('${g.id}')"
+                        class="px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                            isSelected
+                                ? 'bg-emerald-500/20 border-emerald-500 text-white shadow-md shadow-emerald-500/10'
+                                : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-800/80'
+                        }">
+                        <div class="font-extrabold text-xs sm:text-sm leading-tight">${label}</div>
+                        <div class="font-mono text-[10px] ${isSelected ? 'text-emerald-300' : 'text-slate-500'} mt-0.5">${sub}</div>
+                    </button>
+                `;
+            }).join('');
+
+            const poolLen = getIdsForGen(state.selectedGen).length;
+            document.getElementById('selected-pool-count').textContent = t.poolCount(poolLen);
+        }
+
+        function selectQuestionCount(cnt) {
+            state.questionCount = cnt;
+            renderCountPills();
+        }
+
+        function renderCountPills() {
+            const t = I18N[state.lang];
+            const poolLen = getIdsForGen(state.selectedGen).length;
+            const choices = [
+                { id: 10, label: t.count10 },
+                { id: 25, label: t.count25 },
+                { id: 50, label: t.count50 },
+                { id: 'all', label: t.countAll(poolLen) }
+            ];
+
+            const container = document.getElementById('count-pills-container');
+            container.innerHTML = choices.map(c => {
+                const isSelected = state.questionCount === c.id;
+                return `
+                    <button type="button" onclick="selectQuestionCount(${typeof c.id === 'string' ? `'${c.id}'` : c.id})"
+                        class="py-2.5 px-3 rounded-xl border font-bold text-xs sm:text-sm text-center transition-all cursor-pointer ${
+                            isSelected
+                                ? 'bg-sky-500/20 border-sky-400 text-white shadow-md shadow-sky-500/10'
+                                : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-800/80'
+                        }">
+                        ${c.label}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function updateMenuMistakeButton() {
+            const t = I18N[state.lang];
+            const btn = document.getElementById('btn-menu-practice-missed');
+            const label = document.getElementById('btn-menu-missed-text');
+            if (state.sessionMistakeIds.length > 0) {
+                btn.classList.remove('hidden');
+                label.textContent = t.btnMenuMissed(state.sessionMistakeIds.length);
+            } else {
+                btn.classList.add('hidden');
+            }
+        }
+
+        /**
+         * 11. QUIZ LIFECYCLE & QUESTION LOADING
+         */
+        function startQuiz(customIds = null) {
+            state.isMistakePractice = Boolean(customIds);
+            const poolIds = customIds ? [...customIds] : getIdsForGen(state.selectedGen);
+            const shuffledIds = shuffleArray(poolIds);
+
+            if (customIds || state.questionCount === 'all') {
+                state.queueIds = shuffledIds;
+            } else {
+                const limit = Math.min(Number(state.questionCount), shuffledIds.length);
+                state.queueIds = shuffledIds.slice(0, limit);
+            }
+
+            state.currentIndex = 0;
+            state.score = 0;
+            state.wrongCount = 0;
+            state.streak = 0;
+            state.maxStreak = 0;
+            state.roundMistakes = [];
+            state.answeredCurrent = false;
+            state.currentPokemon = null;
+            state.selectedOptionIdx = null;
+            state.builderSelection = [];
+
+            document.getElementById('screen-menu').classList.add('hidden');
+            document.getElementById('screen-results').classList.add('hidden');
+            document.getElementById('screen-quiz').classList.remove('hidden');
+            document.getElementById('btn-home').classList.remove('hidden');
+
+            loadCurrentQuestion();
+        }
+
+        function startMistakePractice() {
+            if (state.sessionMistakeIds.length === 0) return;
+            startQuiz(state.sessionMistakeIds);
+        }
+
+        function retryRoundMistakes() {
+            if (state.roundMistakes.length === 0) return;
+            const ids = state.roundMistakes.map(m => m.pokemon.id);
+            startQuiz(ids);
+        }
+
+        function returnToMenu() {
+            updateMenuMistakeButton();
+            renderCountPills();
+            document.getElementById('screen-quiz').classList.add('hidden');
+            document.getElementById('screen-results').classList.add('hidden');
+            document.getElementById('screen-menu').classList.remove('hidden');
+            document.getElementById('btn-home').classList.add('hidden');
+        }
+
+        async function loadCurrentQuestion() {
+            const targetId = state.queueIds[state.currentIndex];
+            const total = state.queueIds.length;
+            const genObj = getGenByDexId(targetId);
+
+            state.answeredCurrent = false;
+            state.selectedOptionIdx = null;
+            state.builderSelection = [];
+            state.currentPokemon = null;
+
+            // Update header progress & counters
+            document.getElementById('quiz-progress-text').textContent = `${state.currentIndex + 1} / ${total}`;
+            document.getElementById('quiz-gen-tag').textContent = state.lang === 'cz' ? genObj.czShort : genObj.enShort;
+            document.getElementById('quiz-score').textContent = state.score;
+            document.getElementById('quiz-wrong').textContent = state.wrongCount;
+            document.getElementById('quiz-streak').textContent = state.streak;
+            updateAccuracyPill();
+
+            const pct = (state.currentIndex / total) * 100;
+            document.getElementById('quiz-progress-bar').style.width = `${Math.max(4, pct)}%`;
+
+            // Show loading state
+            document.getElementById('stage-dex-badge').textContent = formatDexNumber(targetId);
+            document.getElementById('pokemon-name-display').textContent = formatPokemonDisplayName(null, targetId);
+            document.getElementById('pokemon-genus-display').textContent = '';
+            document.getElementById('network-error-banner').classList.add('hidden');
+            document.getElementById('feedback-box').classList.add('hidden');
+
+            const loaderEl = document.getElementById('artwork-loader');
+            const imgEl = document.getElementById('pokemon-image');
+            loaderEl.classList.remove('hidden');
+            imgEl.style.opacity = '0.2';
+
+            // Clear interaction areas while fetching
+            document.getElementById('mode-choices-area').innerHTML = '';
+            if (state.quizMode === 'builder') {
+                document.getElementById('mode-choices-area').classList.add('hidden');
+                document.getElementById('mode-builder-area').classList.remove('hidden');
+                renderBuilderUI(true);
+            } else {
+                document.getElementById('mode-builder-area').classList.add('hidden');
+                document.getElementById('mode-choices-area').classList.remove('hidden');
+            }
+
+            try {
+                const pokemon = await fetchPokemonData(targetId);
+                // Ensure user hasn't navigated away while awaiting
+                if (state.queueIds[state.currentIndex] !== targetId) return;
+
+                state.currentPokemon = pokemon;
+                state.currentOptions = generateFourTypeChoices(pokemon.types);
+
+                // Preload next 4 Pokémon in background
+                preloadUpcomingPokemon();
+
+                // Load image cleanly
+                imgEl.dataset.fallbackStage = '0';
+                imgEl.onload = () => {
+                    loaderEl.classList.add('hidden');
+                    imgEl.style.opacity = '1';
+                };
+                imgEl.onerror = () => {
+                    if (imgEl.dataset.fallbackStage === '0') {
+                        imgEl.dataset.fallbackStage = '1';
+                        imgEl.src = getSpriteFallbackUrl(targetId);
+                    } else {
+                        loaderEl.classList.add('hidden');
+                        imgEl.style.opacity = '1';
+                        imgEl.src = getOfflineSvgPlaceholder();
+                    }
+                };
+                imgEl.src = getArtworkUrl(targetId);
+
+                renderLoadedQuestion(false);
+            } catch (err) {
+                loaderEl.classList.add('hidden');
+                imgEl.style.opacity = '0.4';
+                document.getElementById('network-error-banner').classList.remove('hidden');
+            }
+        }
+
+        function retryCurrentFetch() {
+            loadCurrentQuestion();
+        }
+
+        function updateAccuracyPill() {
+            const answered = state.score + state.wrongCount;
+            const badge = document.getElementById('quiz-accuracy-badge');
+            if (answered === 0) {
+                badge.textContent = '100%';
+            } else {
+                const pct = Math.round((state.score / answered) * 100);
+                badge.textContent = `${pct}%`;
+            }
+        }
+
+        function renderLoadedQuestion(preserveState = false) {
+            const pokemon = state.currentPokemon;
+            if (!pokemon) return;
+
+            const genObj = getGenByDexId(pokemon.id);
+            document.getElementById('quiz-gen-tag').textContent = state.lang === 'cz' ? genObj.czShort : genObj.enShort;
+            document.getElementById('stage-dex-badge').textContent = formatDexNumber(pokemon.id);
+            document.getElementById('pokemon-name-display').textContent = pokemon.name;
+            document.getElementById('pokemon-genus-display').textContent = pokemon.genusEn || '';
+
+            if (state.quizMode === 'choices') {
+                document.getElementById('mode-builder-area').classList.add('hidden');
+                document.getElementById('mode-choices-area').classList.remove('hidden');
+                renderChoicesMode();
+            } else {
+                document.getElementById('mode-choices-area').classList.add('hidden');
+                document.getElementById('mode-builder-area').classList.remove('hidden');
+                renderBuilderUI(state.answeredCurrent);
+            }
+
+            if (preserveState && state.answeredCurrent) {
+                const userCombo = state.quizMode === 'choices'
+                    ? state.currentOptions[state.selectedOptionIdx]
+                    : state.builderSelection;
+                const isCorrect = areTypeCombosEqual(userCombo, pokemon.types);
+                showFeedbackCard(isCorrect);
+            }
+        }
+
+        /**
+         * 12. MODE A: 4 CHOICES RENDERING & EVALUATION
+         */
+        function renderChoicesMode() {
+            const container = document.getElementById('mode-choices-area');
+            container.innerHTML = '';
+
+            state.currentOptions.forEach((typeCombo, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.id = `choice-btn-${idx}`;
+                btn.onclick = () => handleChoiceSelect(idx);
+                btn.className = 'group relative p-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border-2 border-slate-800 hover:border-emerald-500/70 transition-all duration-150 flex items-center justify-between text-left cursor-pointer active:scale-[0.99]';
+
+                btn.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0 flex-wrap">
+                        <span class="w-7 h-7 rounded-lg bg-slate-800 group-hover:bg-slate-700 border border-slate-700 text-slate-400 font-mono text-xs font-bold flex items-center justify-center shrink-0">
+                            ${idx + 1}
+                        </span>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            ${renderTypeBadgesHTML(typeCombo, state.lang, 'md')}
+                        </div>
+                    </div>
+                    <span class="status-indicator text-lg font-bold shrink-0 ml-2"></span>
+                `;
+                container.appendChild(btn);
+            });
+
+            if (state.answeredCurrent) {
+                const trueTypes = state.currentPokemon.types;
+                state.currentOptions.forEach((optCombo, idx) => {
+                    const btn = document.getElementById(`choice-btn-${idx}`);
+                    btn.disabled = true;
+                    btn.classList.remove('hover:bg-slate-800', 'hover:border-emerald-500/70', 'cursor-pointer');
+                    const indicator = btn.querySelector('.status-indicator');
+
+                    const isOptTrue = areTypeCombosEqual(optCombo, trueTypes);
+                    if (isOptTrue) {
+                        btn.classList.remove('border-slate-800', 'bg-slate-900/90');
+                        btn.classList.add('border-emerald-500', 'bg-emerald-950/50');
+                        indicator.textContent = '✓';
+                        indicator.classList.add('text-emerald-400');
+                    } else if (idx === state.selectedOptionIdx) {
+                        btn.classList.remove('border-slate-800', 'bg-slate-900/90');
+                        btn.classList.add('border-rose-500', 'bg-rose-950/50');
+                        indicator.textContent = '✕';
+                        indicator.classList.add('text-rose-400');
+                    } else {
+                        btn.classList.add('opacity-45');
+                    }
+                });
+            }
+        }
+
+        function handleChoiceSelect(idx) {
+            if (state.answeredCurrent || !state.currentPokemon) return;
+            state.answeredCurrent = true;
+            state.selectedOptionIdx = idx;
+
+            const chosenCombo = state.currentOptions[idx];
+            evaluateSubmission(chosenCombo);
+            renderChoicesMode();
+        }
+
+        /**
+         * 13. MODE B: TYPE BUILDER (1–2 TYPES FROM ALL 18) RENDERING & EVALUATION
+         */
+        function toggleBuilderType(typeKey) {
+            if (state.answeredCurrent || !state.currentPokemon) return;
+            const existingIdx = state.builderSelection.indexOf(typeKey);
+            if (existingIdx !== -1) {
+                state.builderSelection.splice(existingIdx, 1);
+            } else {
+                if (state.builderSelection.length < 2) {
+                    state.builderSelection.push(typeKey);
+                } else {
+                    // Replace the second slot for smooth UX when user taps a 3rd type
+                    state.builderSelection[1] = typeKey;
+                }
+            }
+            renderBuilderUI(false);
+        }
+
+        function clearBuilderSelection() {
+            if (state.answeredCurrent) return;
+            state.builderSelection = [];
+            renderBuilderUI(false);
+        }
+
+        function renderBuilderUI(isDisabled = false) {
+            const t = I18N[state.lang];
+            const slotsEl = document.getElementById('builder-selected-slots');
+            const confirmBtn = document.getElementById('btn-builder-confirm');
+            const clearBtn = document.getElementById('btn-builder-clear');
+            const gridEl = document.getElementById('builder-grid');
+
+            // Render selected slots
+            if (state.builderSelection.length === 0) {
+                slotsEl.innerHTML = `<span class="text-xs text-slate-500 italic">${t.builderEmptySlot}</span>`;
+            } else {
+                slotsEl.innerHTML = renderTypeBadgesHTML(state.builderSelection, state.lang, 'md');
+            }
+
+            confirmBtn.disabled = isDisabled || state.builderSelection.length === 0;
+            clearBtn.disabled = isDisabled || state.builderSelection.length === 0;
+
+            // Render 18 type toggle buttons
+            gridEl.innerHTML = TYPE_KEYS.map(key => {
+                const info = TYPES[key];
+                const label = state.lang === 'cz' ? info.cz : info.en;
+                const isSelected = state.builderSelection.includes(key);
+                const isLight = ['electric', 'ice', 'rock'].includes(key);
+
+                let extraClasses = isSelected
+                    ? 'ring-2 ring-white scale-[1.03] opacity-100 shadow-lg'
+                    : 'opacity-80 hover:opacity-100 border border-white/10';
+
+                if (isDisabled && state.currentPokemon) {
+                    const isTrueType = state.currentPokemon.types.includes(key);
+                    if (isTrueType) {
+                        extraClasses = 'ring-2 ring-emerald-400 opacity-100 shadow-lg';
+                    } else if (isSelected) {
+                        extraClasses = 'ring-2 ring-rose-500 opacity-75';
+                    } else {
+                        extraClasses = 'opacity-30';
+                    }
+                }
+
+                return `
+                    <button type="button"
+                        ${isDisabled ? 'disabled' : `onclick="toggleBuilderType('${key}')"`}
+                        class="py-2.5 px-2 rounded-xl font-extrabold text-xs transition-all flex flex-col items-center justify-center gap-1 cursor-pointer disabled:cursor-default ${isLight ? 'text-slate-950' : 'text-white'} ${extraClasses}"
+                        style="background-color: ${info.color}; ${isLight ? '' : 'text-shadow: 0 1px 2px rgba(0,0,0,0.5);'}">
+                        <span class="text-base leading-none">${info.icon}</span>
+                        <span class="truncate max-w-full">${label}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function submitBuilderAnswer() {
+            if (state.answeredCurrent || !state.currentPokemon || state.builderSelection.length === 0) return;
+            state.answeredCurrent = true;
+            evaluateSubmission([...state.builderSelection]);
+            renderBuilderUI(true);
+        }
+
+        /**
+         * 14. SHARED SUBMISSION EVALUATION & FEEDBACK DISPLAY
+         */
+        function evaluateSubmission(userTypesArr) {
+            const pokemon = state.currentPokemon;
+            const isCorrect = areTypeCombosEqual(userTypesArr, pokemon.types);
+
+            if (isCorrect) {
+                state.score++;
+                state.streak++;
+                if (state.streak > state.maxStreak) state.maxStreak = state.streak;
+
+                // Remove from persistent mistake pool if mastered
+                state.sessionMistakeIds = state.sessionMistakeIds.filter(id => id !== pokemon.id);
+            } else {
+                state.wrongCount++;
+                state.streak = 0;
+                state.roundMistakes.push({
+                    pokemon,
+                    userTypes: [...userTypesArr]
+                });
+
+                if (!state.sessionMistakeIds.includes(pokemon.id)) {
+                    state.sessionMistakeIds.push(pokemon.id);
+                }
+            }
+
+            document.getElementById('quiz-score').textContent = state.score;
+            document.getElementById('quiz-wrong').textContent = state.wrongCount;
+            document.getElementById('quiz-streak').textContent = state.streak;
+            updateAccuracyPill();
+
+            showFeedbackCard(isCorrect);
+        }
+
+        function showFeedbackCard(isCorrect) {
+            const t = I18N[state.lang];
+            const pokemon = state.currentPokemon;
+            const genObj = getGenByDexId(pokemon.id);
+
+            const feedbackBox = document.getElementById('feedback-box');
+            const feedbackIcon = document.getElementById('feedback-icon');
+            const feedbackTitle = document.getElementById('feedback-title');
+            const feedbackDexRegion = document.getElementById('feedback-dex-region');
+            const feedbackCorrectTypes = document.getElementById('feedback-correct-types');
+            const feedbackTip = document.getElementById('feedback-tip');
+            const btnNext = document.getElementById('btn-next');
+
+            feedbackBox.classList.remove('hidden', 'bg-emerald-950/40', 'border-emerald-500/40', 'bg-rose-950/40', 'border-rose-500/40');
+
+            const regionLabel = state.lang === 'cz' ? genObj.czFull : genObj.enFull;
+            feedbackDexRegion.textContent = `${formatDexNumber(pokemon.id)} • ${regionLabel}`;
+            feedbackCorrectTypes.innerHTML = renderTypeBadgesHTML(pokemon.types, state.lang, 'md');
+            feedbackTip.textContent = generateMemoryTip(pokemon, state.lang);
+
+            if (isCorrect) {
+                feedbackBox.classList.add('bg-emerald-950/40', 'border-emerald-500/40');
+                feedbackIcon.className = 'w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+                feedbackIcon.textContent = '✓';
+                feedbackTitle.className = 'font-extrabold text-base sm:text-lg text-emerald-400';
+                feedbackTitle.textContent = state.streak >= 3 ? t.correctStreakTitle(state.streak) : t.correctTitle;
+            } else {
+                feedbackBox.classList.add('bg-rose-950/40', 'border-rose-500/40');
+                feedbackIcon.className = 'w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30';
+                feedbackIcon.textContent = '✕';
+                feedbackTitle.className = 'font-extrabold text-base sm:text-lg text-rose-400';
+                feedbackTitle.textContent = t.wrongTitle;
+            }
+
+            const isLast = state.currentIndex === state.queueIds.length - 1;
+            btnNext.innerHTML = isLast
+                ? `<span>${t.showResultsBtn}</span><span>🏆</span>`
+                : `<span>${t.nextQuestionBtn}</span><span>➔</span>`;
+        }
+
+        function nextQuestion() {
+            if (!state.answeredCurrent) return;
+            if (state.currentIndex < state.queueIds.length - 1) {
+                state.currentIndex++;
+                loadCurrentQuestion();
+            } else {
+                showResults();
+            }
+        }
+
+        /**
+         * 15. RESULTS SUMMARY SCREEN
+         */
+        function showResults() {
+            document.getElementById('screen-quiz').classList.add('hidden');
+            document.getElementById('screen-results').classList.remove('hidden');
+            renderResultsContent();
+        }
+
+        function renderResultsContent() {
+            const t = I18N[state.lang];
+            const total = state.queueIds.length;
+            const percent = Math.round((state.score / total) * 100);
+
+            document.getElementById('result-percent').textContent = `${percent}%`;
+            document.getElementById('result-correct').textContent = `${state.score}/${total}`;
+            document.getElementById('result-max-streak').textContent = state.maxStreak;
+
+            const trophy = document.getElementById('result-trophy');
+            const subtitle = document.getElementById('result-subtitle');
+
+            if (percent === 100) {
+                trophy.textContent = '👑';
+                subtitle.textContent = t.sub100;
+            } else if (percent >= 80) {
+                trophy.textContent = '🏆';
+                subtitle.textContent = t.sub80;
+            } else if (percent >= 50) {
+                trophy.textContent = '⭐';
+                subtitle.textContent = t.sub50;
+            } else {
+                trophy.textContent = '📘';
+                subtitle.textContent = t.subLow;
+            }
+
+            const btnRetryMistakes = document.getElementById('btn-retry-mistakes');
+            const mistakesSection = document.getElementById('mistakes-section');
+            const mistakesList = document.getElementById('mistakes-list');
+
+            if (state.roundMistakes.length > 0) {
+                btnRetryMistakes.classList.remove('hidden');
+                btnRetryMistakes.innerHTML = t.btnRetryMistakes(state.roundMistakes.length);
+                mistakesSection.classList.remove('hidden');
+
+                mistakesList.innerHTML = state.roundMistakes.map(m => {
+                    const p = m.pokemon;
+                    const genObj = getGenByDexId(p.id);
+                    const regionLabel = state.lang === 'cz' ? genObj.czFull : genObj.enFull;
+                    return `
+                        <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-start gap-3.5">
+                            <img src="${getArtworkUrl(p.id)}"
+                                 onerror="this.onerror=null; this.src='${getSpriteFallbackUrl(p.id)}';"
+                                 alt="${p.name}"
+                                 class="w-16 h-16 object-contain bg-slate-950/70 rounded-xl p-1.5 border border-white/5 shrink-0" />
+                            <div class="flex-grow min-w-0">
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                                    <div class="font-extrabold text-sm sm:text-base text-white">
+                                        <span class="font-mono text-xs text-slate-400 mr-1">${formatDexNumber(p.id)}</span>
+                                        ${p.name}
+                                        <span class="text-xs font-medium text-slate-400 ml-1">(${regionLabel})</span>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                                        <span class="text-rose-400 font-semibold line-through">
+                                            ${t.yourAnsLabel} ${formatTypeComboText(m.userTypes, state.lang)}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1.5 mb-2">
+                                    <span class="text-xs font-bold text-emerald-400 mr-1">${t.rightAnsLabel}</span>
+                                    ${renderTypeBadgesHTML(p.types, state.lang, 'sm')}
+                                </div>
+                                <p class="text-xs sm:text-sm text-slate-300 bg-slate-950/60 p-2.5 rounded-xl border border-white/5">
+                                    💡 ${generateMemoryTip(p, state.lang)}
+                                </p>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                btnRetryMistakes.classList.add('hidden');
+                mistakesSection.classList.add('hidden');
+            }
+        }
+
+        /**
+         * 16. KEYBOARD SHORTCUTS (1–4 FOR CHOICES, ENTER/SPACE FOR CONFIRM OR NEXT)
+         */
+        document.addEventListener('keydown', (e) => {
+            const quizVisible = !document.getElementById('screen-quiz').classList.contains('hidden');
+            if (!quizVisible || !state.currentPokemon) return;
+
+            if (!state.answeredCurrent) {
+                if (state.quizMode === 'choices' && ['1', '2', '3', '4'].includes(e.key)) {
+                    const idx = parseInt(e.key, 10) - 1;
+                    if (state.currentOptions[idx]) {
+                        handleChoiceSelect(idx);
+                    }
+                } else if (state.quizMode === 'builder' && (e.key === 'Enter' || e.key === ' ')) {
+                    if (state.builderSelection.length > 0) {
+                        e.preventDefault();
+                        submitBuilderAnswer();
+                    }
+                }
+            } else {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    nextQuestion();
+                }
+            }
+        });
+
+        // Boot application with English as default language
+        setLanguage('en');
+    </script>
+</body>
+</html>

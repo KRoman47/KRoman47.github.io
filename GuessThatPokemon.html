@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Who's That Pokémon? — Visual Quiz (Gen 1–9)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.25s ease-out forwards',
+                        'slide-up': 'slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                        'pop-in': 'popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { opacity: '0', transform: 'translateY(10px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        },
+                        popIn: {
+                            '0%': { opacity: '0', transform: 'scale(0.92)' },
+                            '100%': { opacity: '1', transform: 'scale(1)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #0b0f19;
+            background-image:
+                radial-gradient(at 0% 0%, rgba(239, 68, 68, 0.14) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(56, 189, 248, 0.14) 0px, transparent 50%);
+            min-height: 100vh;
+        }
+
+        .pokedex-card {
+            background: rgba(17, 24, 39, 0.88);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
+        }
+
+        /* Classic "Who's That Pokémon?" radial spotlight stage */
+        .artwork-stage {
+            background:
+                radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.24) 0%, rgba(30, 58, 138, 0.28) 45%, rgba(15, 23, 42, 0.92) 100%);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .artwork-stage::before {
+            content: "";
+            position: absolute;
+            inset: -50%;
+            background: repeating-conic-gradient(
+                from 0deg,
+                rgba(255, 255, 255, 0.045) 0deg 10deg,
+                transparent 10deg 20deg
+            );
+            animation: slowSpin 48s linear infinite;
+            pointer-events: none;
+        }
+
+        @keyframes slowSpin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* Silhouette filter & smooth reveal transition */
+        .pokemon-artwork {
+            transition: filter 0.45s cubic-bezier(0.16, 1, 0.3, 1), transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        .silhouette-active {
+            filter: brightness(0) drop-shadow(0 0 14px rgba(56, 189, 248, 0.35));
+        }
+
+        .silhouette-revealed {
+            filter: brightness(1) drop-shadow(0 12px 24px rgba(0, 0, 0, 0.55));
+            transform: scale(1.04);
+        }
+
+        .normal-artwork {
+            filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.55));
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="text-slate-100 antialiased selection:bg-rose-500 selection:text-white flex flex-col justify-between">
+
+    <!-- Top Pokédex Navigation Bar -->
+    <header class="w-full border-b border-slate-800/80 bg-slate-900/75 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <!-- Brand / Logo -->
+            <div class="flex items-center gap-3 cursor-pointer shrink-0" onclick="returnToMenu()">
+                <div class="flex items-center gap-1.5">
+                    <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-sky-600 to-cyan-300 border-2 border-white shadow-md shadow-cyan-500/30 flex items-center justify-center">
+                        <div class="w-2 h-2 rounded-full bg-white/85 -translate-x-0.5 -translate-y-0.5"></div>
+                    </div>
+                    <div class="w-2.5 h-2.5 rounded-full bg-rose-500 border border-rose-300/50"></div>
+                    <div class="w-2.5 h-2.5 rounded-full bg-amber-400 border border-amber-200/50"></div>
+                    <div class="w-2.5 h-2.5 rounded-full bg-emerald-400 border border-emerald-200/50"></div>
+                </div>
+                <div>
+                    <h1 id="brand-title" class="font-extrabold text-base sm:text-lg tracking-tight text-white leading-none">
+                        Who's That <span class="text-rose-500">Pokémon?</span>
+                    </h1>
+                    <p id="header-subtitle" class="text-[11px] text-slate-400 font-medium mt-0.5">
+                        Gen I–IX • Official Artwork Quiz
+                    </p>
+                </div>
+            </div>
+
+            <!-- Right Controls: Roster Status + EN/CZ Switcher + Menu Button -->
+            <div class="flex items-center gap-2">
+                <!-- Live Roster Status Pill -->
+                <div id="roster-status-pill" class="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-800/90 border border-slate-700/80 text-[11px] font-semibold text-slate-300">
+                    <span id="roster-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span id="roster-status-text">96 Core Loaded</span>
+                </div>
+
+                <!-- Language Switcher Pill (EN | CZ) -->
+                <div role="group" aria-label="Language Switcher" class="inline-flex items-center p-0.5 rounded-xl bg-slate-950/90 border border-slate-700/90 shadow-inner">
+                    <button id="lang-btn-en" type="button" onclick="setLanguage('en')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all cursor-pointer">
+                        EN
+                    </button>
+                    <button id="lang-btn-cz" type="button" onclick="setLanguage('cz')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all cursor-pointer">
+                        CZ
+                    </button>
+                </div>
+
+                <button id="btn-home" type="button" onclick="returnToMenu()" class="hidden px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs sm:text-sm font-semibold border border-slate-700 transition cursor-pointer">
+                    Menu
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="w-full max-w-3xl mx-auto px-4 py-6 sm:py-9 flex-grow flex flex-col justify-center">
+
+        <!-- 1. MAIN MENU & CONFIGURATION SCREEN -->
+        <section id="screen-menu" class="pokedex-card rounded-3xl p-6 sm:p-9 animate-fade-in">
+            <div class="text-center max-w-xl mx-auto mb-7">
+                <span id="menu-badge" class="inline-block px-3 py-1 rounded-full bg-sky-500/15 text-sky-400 border border-sky-500/30 text-xs font-bold uppercase tracking-wider mb-3">
+                    Visual Pokédex Challenge • #0001–#1025
+                </span>
+                <h2 id="menu-title" class="text-2xl sm:text-4xl font-black text-white tracking-tight mb-2.5">
+                    Who's That Pokémon?
+                </h2>
+                <p id="menu-desc" class="text-slate-400 text-sm sm:text-base leading-relaxed">
+                    Identify Pokémon from their official artwork across all 9 generations. Missed a Pokémon? Get an instant <strong class="text-slate-200">Memory Clue</strong> with Pokédex stats, types, and design origin!
+                </p>
+            </div>
+
+            <!-- Step 1: Visual Mode Selector -->
+            <div class="mb-6">
+                <label id="label-visual-mode" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">
+                    1. Visual Mode
+                </label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button id="vmode-normal-btn" type="button" onclick="selectVisualMode('normal')" class="p-4 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-xl bg-sky-500/20 border border-sky-500/30 text-2xl flex items-center justify-center shrink-0">
+                            🎨
+                        </div>
+                        <div>
+                            <div id="vmode-normal-title" class="font-extrabold text-sm sm:text-base text-white">Normal Artwork</div>
+                            <div id="vmode-normal-desc" class="text-xs text-slate-400 mt-0.5">Full-color official Sugimori artwork</div>
+                        </div>
+                    </button>
+
+                    <button id="vmode-silhouette-btn" type="button" onclick="selectVisualMode('silhouette')" class="p-4 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-500/30 text-2xl flex items-center justify-center shrink-0">
+                            👤
+                        </div>
+                        <div>
+                            <div id="vmode-silhouette-title" class="font-extrabold text-sm sm:text-base text-white">Silhouette Mode</div>
+                            <div id="vmode-silhouette-desc" class="text-xs text-slate-400 mt-0.5">Classic dark outline — reveals color after guess!</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 2: Generation Filter Pills -->
+            <div class="mb-6">
+                <div class="flex items-center justify-between mb-2.5">
+                    <label id="label-gen-filter" class="block text-xs font-bold uppercase tracking-wider text-slate-400">
+                        2. Select Generation / Region
+                    </label>
+                    <span id="selected-pool-count" class="text-xs font-mono font-bold text-sky-400">
+                        96 Pokémon available
+                    </span>
+                </div>
+                <div id="gen-pills-container" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+
+            <!-- Step 3: Question Count Selector -->
+            <div class="mb-7">
+                <label id="label-q-count" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">
+                    3. Session Length
+                </label>
+                <div id="count-pills-container" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+
+            <!-- Start Buttons -->
+            <div class="flex flex-col sm:flex-row gap-3 mb-5">
+                <button id="btn-start-quiz" type="button" onclick="startQuiz()" class="flex-1 py-4 px-6 rounded-2xl bg-gradient-to-r from-rose-600 to-rose-500 hover:from-rose-500 hover:to-rose-400 text-white font-black text-base sm:text-lg shadow-xl shadow-rose-600/25 transition-all flex items-center justify-center gap-2.5 cursor-pointer active:scale-[0.99]">
+                    <span>🚀</span>
+                    <span id="btn-start-text">Start Quiz</span>
+                </button>
+
+                <button id="btn-menu-practice-missed" type="button" onclick="startMistakePractice()" class="hidden py-4 px-5 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 font-extrabold text-sm sm:text-base transition-all flex items-center justify-center gap-2 cursor-pointer">
+                    <span>🎯</span>
+                    <span id="btn-menu-missed-text">Practice Missed (0)</span>
+                </button>
+            </div>
+
+            <!-- Footer hints -->
+            <div class="pt-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                <span id="menu-footer-shuffle">🔀 Question queue &amp; 4 answer choices shuffle every run</span>
+                <span id="menu-footer-keys">⌨️ Shortcuts: <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300">1–4</kbd> &amp; <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300">Enter</kbd></span>
+            </div>
+        </section>
+
+        <!-- 2. QUIZ SCREEN -->
+        <section id="screen-quiz" class="hidden pokedex-card rounded-3xl p-5 sm:p-8 animate-fade-in">
+            <!-- Top Progress & Stats Bar -->
+            <div class="mb-5">
+                <div class="flex items-center justify-between text-xs sm:text-sm font-semibold mb-2">
+                    <div class="flex items-center gap-2">
+                        <span id="quiz-question-label" class="text-slate-400">Pokémon</span>
+                        <span id="quiz-progress-text" class="font-mono text-white bg-slate-800 px-2.5 py-0.5 rounded-lg border border-slate-700">1 / 30</span>
+                        <span id="quiz-gen-tag" class="hidden sm:inline-block px-2 py-0.5 rounded-md bg-slate-800/90 text-slate-300 text-xs font-semibold border border-slate-700/80">Gen I</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span id="quiz-score-wrap" class="text-emerald-400 flex items-center gap-1" title="Correct">
+                            ✓ <span id="quiz-score" class="font-mono">0</span>
+                        </span>
+                        <span id="quiz-wrong-wrap" class="text-rose-400 flex items-center gap-1" title="Wrong">
+                            ✕ <span id="quiz-wrong" class="font-mono">0</span>
+                        </span>
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-400 border border-amber-500/30 font-mono text-xs">
+                            🔥 <span id="quiz-streak">0</span>
+                        </span>
+                    </div>
+                </div>
+                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden p-0.5 border border-slate-700/50">
+                    <div id="quiz-progress-bar" class="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 rounded-full transition-all duration-300" style="width: 3%;"></div>
+                </div>
+            </div>
+
+            <!-- Artwork Spotlight Stage -->
+            <div class="artwork-stage border border-slate-700/80 rounded-2xl p-4 sm:p-6 mb-5 flex flex-col items-center justify-center min-h-[245px] sm:min-h-[280px]">
+                <!-- Top Badge inside Stage -->
+                <div class="w-full flex items-center justify-between z-10 mb-1">
+                    <span id="stage-dex-badge" class="px-2.5 py-1 rounded-lg bg-slate-950/75 border border-white/10 font-mono text-xs font-bold text-slate-300">
+                        #????
+                    </span>
+                    <span id="stage-mode-pill" class="px-2.5 py-1 rounded-lg bg-slate-950/75 border border-white/10 text-[11px] font-bold uppercase tracking-wider text-sky-300">
+                        Who's That Pokémon?
+                    </span>
+                </div>
+
+                <!-- Pokémon Official Artwork Image -->
+                <div class="relative flex items-center justify-center w-48 h-48 sm:w-56 sm:h-56 z-10 my-1">
+                    <div id="artwork-loader" class="hidden absolute inset-0 flex items-center justify-center">
+                        <div class="w-10 h-10 border-4 border-sky-400/30 border-t-sky-400 rounded-full animate-spin"></div>
+                    </div>
+                    <img
+                        id="pokemon-image"
+                        src=""
+                        alt="Mystery Pokémon"
+                        class="pokemon-artwork w-44 h-44 sm:w-52 sm:h-52 object-contain"
+                    />
+                </div>
+            </div>
+
+            <!-- 4 Shuffled Multiple-Choice Name Buttons -->
+            <div id="options-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                <!-- Populated dynamically -->
+            </div>
+
+            <!-- Feedback & Memory Clue Card -->
+            <div id="feedback-box" class="hidden rounded-2xl p-5 mt-5 border animate-slide-up">
+                <div class="flex items-start gap-3.5">
+                    <div id="feedback-icon" class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 font-bold">
+                    </div>
+                    <div class="flex-grow min-w-0">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                            <h4 id="feedback-title" class="font-extrabold text-base sm:text-lg"></h4>
+                            <span id="feedback-dex-region" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-lg bg-slate-950/70 text-slate-300 border border-white/10"></span>
+                        </div>
+
+                        <p id="feedback-correct-answer" class="text-sm font-semibold mb-2.5 hidden"></p>
+
+                        <!-- Type Badges Row -->
+                        <div id="feedback-types" class="flex flex-wrap items-center gap-2 mb-3"></div>
+
+                        <!-- Memory Clue Box -->
+                        <div class="bg-slate-950/65 border border-white/10 rounded-xl p-3.5 text-sm leading-relaxed text-slate-200">
+                            <div id="clue-label" class="text-xs font-bold uppercase tracking-wider text-amber-400 mb-1 flex items-center gap-1.5">
+                                <span>💡</span> <span>Memory Clue:</span>
+                            </div>
+                            <p id="feedback-clue" class="text-slate-200"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4 flex justify-end">
+                    <button id="btn-next" type="button" onclick="nextQuestion()" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-white hover:bg-slate-200 text-slate-900 font-extrabold text-sm sm:text-base shadow-lg transition flex items-center justify-center gap-2 cursor-pointer">
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. RESULTS SUMMARY SCREEN -->
+        <section id="screen-results" class="hidden pokedex-card rounded-3xl p-6 sm:p-10 animate-fade-in">
+            <div class="text-center mb-8">
+                <div id="result-trophy" class="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-4xl shadow-xl shadow-amber-500/20 mb-4">
+                    🏆
+                </div>
+                <h2 id="result-title" class="text-2xl sm:text-3xl font-black text-white mb-2">Challenge Complete!</h2>
+                <p id="result-subtitle" class="text-slate-400 text-sm sm:text-base">Great job, Trainer!</p>
+            </div>
+
+            <!-- Stats Grid -->
+            <div class="grid grid-cols-3 gap-3 sm:gap-4 mb-8">
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 text-center">
+                    <div id="stat-accuracy-label" class="text-xs text-slate-400 font-semibold uppercase mb-1">Accuracy</div>
+                    <div id="result-percent" class="text-2xl sm:text-3xl font-black text-sky-400 font-mono">0%</div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 text-center">
+                    <div id="stat-correct-label" class="text-xs text-slate-400 font-semibold uppercase mb-1">Correct</div>
+                    <div id="result-correct" class="text-2xl sm:text-3xl font-black text-emerald-400 font-mono">0/0</div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 text-center">
+                    <div id="stat-streak-label" class="text-xs text-slate-400 font-semibold uppercase mb-1">Best Streak</div>
+                    <div id="result-max-streak" class="text-2xl sm:text-3xl font-black text-amber-400 font-mono">0</div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-col sm:flex-row gap-3 mb-8">
+                <button id="btn-retry-mistakes" type="button" onclick="retryRoundMistakes()" class="hidden flex-1 py-3.5 px-5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm sm:text-base shadow-lg shadow-rose-600/25 transition flex items-center justify-center gap-2 cursor-pointer">
+                </button>
+                <button id="btn-restart-mode" type="button" onclick="startQuiz()" class="flex-1 py-3.5 px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm sm:text-base border border-slate-700 transition flex items-center justify-center gap-2 cursor-pointer">
+                </button>
+                <button id="btn-back-menu" type="button" onclick="returnToMenu()" class="py-3.5 px-5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-sm sm:text-base border border-slate-800 transition cursor-pointer">
+                    Main Menu
+                </button>
+            </div>
+
+            <!-- Missed Pokémon Breakdown -->
+            <div id="mistakes-section" class="hidden">
+                <h3 id="mistakes-heading" class="text-sm font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
+                </h3>
+                <div id="mistakes-list" class="space-y-3 max-h-[28rem] overflow-y-auto pr-1">
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer id="app-footer" class="text-center py-4 text-xs text-slate-500">
+        Who's That Pokémon? • Official Artwork Quiz (Gen I–IX • #0001–#1025)
+    </footer>
+
+    <script>
+        /**
+         * 1. TYPE METADATA (BILINGUAL EN / CZ)
+         */
+        const TYPES = {
+            normal:   { en: 'Normal',   cz: 'Normální',   icon: '⚪', color: '#9099A1' },
+            fire:     { en: 'Fire',     cz: 'Ohnivý',     icon: '🔥', color: '#FF9C54' },
+            water:    { en: 'Water',    cz: 'Vodní',      icon: '💧', color: '#4D90D5' },
+            electric: { en: 'Electric', cz: 'Elektrický', icon: '⚡', color: '#F3D23B' },
+            grass:    { en: 'Grass',    cz: 'Travní',     icon: '🌿', color: '#63BB5B' },
+            ice:      { en: 'Ice',      cz: 'Ledový',     icon: '❄️', color: '#74CEC0' },
+            fighting: { en: 'Fighting', cz: 'Bojový',     icon: '🥊', color: '#CE4069' },
+            poison:   { en: 'Poison',   cz: 'Jedovatý',   icon: '☠️', color: '#AB6AC8' },
+            ground:   { en: 'Ground',   cz: 'Zemní',      icon: '⛰️', color: '#D97746' },
+            flying:   { en: 'Flying',   cz: 'Létající',   icon: '🪶', color: '#8FA8DD' },
+            psychic:  { en: 'Psychic',  cz: 'Psychický',  icon: '🔮', color: '#F97176' },
+            bug:      { en: 'Bug',      cz: 'Hmyzí',      icon: '🐞', color: '#90C12C' },
+            rock:     { en: 'Rock',     cz: 'Kamenný',    icon: '🪨', color: '#C7B78B' },
+            ghost:    { en: 'Ghost',    cz: 'Duší',       icon: '👻', color: '#5269AC' },
+            dragon:   { en: 'Dragon',   cz: 'Dračí',      icon: '🐉', color: '#0A6DC4' },
+            dark:     { en: 'Dark',     cz: 'Temný',      icon: '🌑', color: '#5A5366' },
+            steel:    { en: 'Steel',    cz: 'Ocelový',    icon: '⚙️', color: '#5A8EA1' },
+            fairy:    { en: 'Fairy',    cz: 'Vílí',       icon: '✨', color: '#EC8FE6' }
+        };
+
+        /**
+         * 2. GENERATION DEFINITIONS (ID RANGES & BILINGUAL LABELS)
+         */
+        const GENERATIONS = [
+            { id: 'all', min: 1,   max: 1025, enShort: 'All (1–9)',    czShort: 'Vše (1–9)',    enFull: 'All Generations (I–IX)', czFull: 'Všechny generace (I–IX)' },
+            { id: '1',   min: 1,   max: 151,  enShort: 'Gen I',        czShort: 'Gen I',        enFull: 'Gen I • Kanto',          czFull: 'Gen I • Kanto' },
+            { id: '2',   min: 152, max: 251,  enShort: 'Gen II',       czShort: 'Gen II',       enFull: 'Gen II • Johto',         czFull: 'Gen II • Johto' },
+            { id: '3',   min: 252, max: 386,  enShort: 'Gen III',      czShort: 'Gen III',      enFull: 'Gen III • Hoenn',        czFull: 'Gen III • Hoenn' },
+            { id: '4',   min: 387, max: 493,  enShort: 'Gen IV',       czShort: 'Gen IV',       enFull: 'Gen IV • Sinnoh',        czFull: 'Gen IV • Sinnoh' },
+            { id: '5',   min: 494, max: 649,  enShort: 'Gen V',        czShort: 'Gen V',        enFull: 'Gen V • Unova',          czFull: 'Gen V • Unova' },
+            { id: '6',   min: 650, max: 721,  enShort: 'Gen VI',       czShort: 'Gen VI',       enFull: 'Gen VI • Kalos',         czFull: 'Gen VI • Kalos' },
+            { id: '7',   min: 722, max: 809,  enShort: 'Gen VII',      czShort: 'Gen VII',      enFull: 'Gen VII • Alola',        czFull: 'Gen VII • Alola' },
+            { id: '8',   min: 810, max: 905,  enShort: 'Gen VIII',     czShort: 'Gen VIII',     enFull: 'Gen VIII • Galar/Hisui', czFull: 'Gen VIII • Galar/Hisui' },
+            { id: '9',   min: 906, max: 1025, enShort: 'Gen IX',       czShort: 'Gen IX',       enFull: 'Gen IX • Paldea',        czFull: 'Gen IX • Paldea' }
+        ];
+
+        function getGenByDexId(id) {
+            for (let i = 1; i < GENERATIONS.length; i++) {
+                if (id >= GENERATIONS[i].min && id <= GENERATIONS[i].max) {
+                    return GENERATIONS[i];
+                }
+            }
+            return GENERATIONS[1];
+        }
+
+        /**
+         * 3. EMBEDDED CURATED ROSTER (96 ICONIC + GEN 9 POKÉMON ACROSS ALL 9 GENERATIONS)
+         * Ensures instant zero-latency start, offline playability, and rich EN/CZ visual & origin clues.
+         */
+        const CURATED_POKEMON = [
+            // GEN I (Kanto #0001-#0151)
+            { id: 1, name: 'Bulbasaur', types: ['grass', 'poison'], en: 'Seed Pokémon (#0001) — recognizable by the green plant bulb growing on its teal spotted back.', cz: 'Semínkový Pokémon (#0001) — poznáš ho podle zelené cibulky rostoucí na jeho tyrkysových zádech.' },
+            { id: 4, name: 'Charmander', types: ['fire'], en: 'Lizard Pokémon (#0004) — an orange bipedal lizard whose tail tip always burns with a bright flame.', cz: 'Ještěrčí Pokémon (#0004) — oranžový ještěr, kterému na špičce ocasu neustále hoří plamínek.' },
+            { id: 6, name: 'Charizard', types: ['fire', 'flying'], en: 'Flame Pokémon (#0006) — iconic orange winged dragon with teal inner wings and a blazing tail.', cz: 'Plamenný Pokémon (#0006) — ikonický oranžový okřídlený drak s tyrkysovými křídly a hořícím ocasem.' },
+            { id: 7, name: 'Squirtle', types: ['water'], en: 'Tiny Turtle Pokémon (#0007) — light-blue turtle with a brown shell and a curled squirrel-like tail.', cz: 'Želví Pokémon (#0007) — světle modrá želvička s hnědým krunýřem a zatočeným ocasem.' },
+            { id: 25, name: 'Pikachu', types: ['electric'], en: 'Mouse Pokémon (#0025) — yellow electric mouse with black-tipped ears, red cheeks, and a lightning-bolt tail.', cz: 'Myší Pokémon (#0025) — žlutý elektrický maskot s červenými tvářemi a ocasem ve tvaru blesku.' },
+            { id: 39, name: 'Jigglypuff', types: ['normal', 'fairy'], en: 'Balloon Pokémon (#0039) — round pink singer with huge teal eyes and a curled tuft of hair on its forehead.', cz: 'Balónkový Pokémon (#0039) — kulatý růžový zpěvák s velkýma očima a kudrlinkou na čele.' },
+            { id: 52, name: 'Meowth', types: ['normal'], en: 'Scratch Cat Pokémon (#0052) — cream-colored cat famous for the golden Koban coin on its forehead.', cz: 'Kočičí Pokémon (#0052) — krémová kočka proslulá zlatou mincí Koban uprostřed čela.' },
+            { id: 54, name: 'Psyduck', types: ['water'], en: 'Duck Pokémon (#0054) — yellow platypus-duck constantly clutching its head due to psychic headaches.', cz: 'Kachní Pokémon (#0054) — žlutý ptakopysk/kachna, která si neustále drží hlavu kvůli bolestem.' },
+            { id: 59, name: 'Arcanine', types: ['fire'], en: 'Legendary Pokémon (#0059) — majestic tiger-striped canine wrapped in a fluffy cream mane.', cz: 'Legendární Pokémon (#0059) — majestátní tygr-pes s bohatou krémovou hřívou a pruhy.' },
+            { id: 94, name: 'Gengar', types: ['ghost', 'poison'], en: 'Shadow Pokémon (#0094) — round purple shadow ghost with spiky ears, red eyes, and a wide mischievous grin.', cz: 'Stínový Pokémon (#0094) — fialový duch se špičatýma ušima, rudýma očima a širokým šklebem.' },
+            { id: 130, name: 'Gyarados', types: ['water', 'flying'], en: 'Atrocious Pokémon (#0130) — colossal blue sea serpent with a crest, whiskers, and permanently roaring jaws.', cz: 'Hrozivý Pokémon (#0130) — obří modrý mořský had s hřebenem a věčně otevřenou tlamou.' },
+            { id: 131, name: 'Lapras', types: ['water', 'ice'], en: 'Transport Pokémon (#0131) — gentle blue plesiosaur with a gray spiked shell and curled ears.', cz: 'Přepravní Pokémon (#0131) — mírumilovný modrý plesiosaurus s šedým krunýřem.' },
+            { id: 133, name: 'Eevee', types: ['normal'], en: 'Evolution Pokémon (#0133) — fluffy brown fox-rabbit with a creamy neck ruff and bushy cream-tipped tail.', cz: 'Evoluční Pokémon (#0133) — huňatá hnědá lištička s krémovým límcem a huňatým ocasem.' },
+            { id: 143, name: 'Snorlax', types: ['normal'], en: 'Sleeping Pokémon (#0143) — gigantic navy-and-cream bear-like Pokémon famous for sleeping across roads.', cz: 'Spící Pokémon (#0143) — obrovský spáč s krémovým břichem, který často blokuje cesty.' },
+            { id: 149, name: 'Dragonite', types: ['dragon', 'flying'], en: 'Dragon Pokémon (#0149) — friendly plump orange dragon with tiny wings and two thin antennae.', cz: 'Dračí Pokémon (#0149) — přátelský baculatý oranžový drak s malými křídly a tykadélky.' },
+            { id: 150, name: 'Mewtwo', types: ['psychic'], en: 'Genetic Pokémon (#0150) — tall humanoid feline with a purple tail and a tube connecting its neck to its head.', cz: 'Genetický Pokémon (#0150) — vysoký fialovo-bílý klon kočkovitého tvaru s dlouhým fialovým ocasem.' },
+
+            // GEN II (Johto #0152-#0251)
+            { id: 152, name: 'Chikorita', types: ['grass'], en: 'Leaf Pokémon (#0152) — pale-green dinosaur with a necklace of buds and one large leaf atop its head.', cz: 'Listový Pokémon (#0152) — světle zelený dinosaurus s velkým listem na temeni hlavy.' },
+            { id: 155, name: 'Cyndaquil', types: ['fire'], en: 'Fire Mouse Pokémon (#0155) — shy blue-and-cream echidna that ignites flames from four red spots on its back.', cz: 'Ohnivý myší Pokémon (#0155) — plachá ježura, které ze zad šlehají plameny.' },
+            { id: 158, name: 'Totodile', types: ['water'], en: 'Big Jaw Pokémon (#0158) — energetic blue baby crocodile with red dorsal spines and a yellow chest V.', cz: 'Velkočelistní Pokémon (#0158) — energický modrý krokodýlek s červenými ostny na zádech.' },
+            { id: 175, name: 'Togepi', types: ['fairy'], en: 'Spike Ball Pokémon (#0175) — tiny baby Pokémon still partially encased inside a patterned eggshell.', cz: 'Ostnatý Pokémon (#0175) — malé mládě stále napůl schované ve skořápce s červenými a modrými trojúhelníky.' },
+            { id: 196, name: 'Espeon', types: ['psychic'], en: 'Sun Pokémon (#0196) — sleek lavender feline Eeveelution with a red gem on its forehead and a forked tail.', cz: 'Sluneční Pokémon (#0196) — štíhlá levandulová evoluce Eevee s rudým drahokamem na čele a rozeklaným ocasem.' },
+            { id: 197, name: 'Umbreon', types: ['dark'], en: 'Moonlight Pokémon (#0197) — jet-black Eeveelution adorned with glowing yellow rings that shine at night.', cz: 'Měsíční Pokémon (#0197) — černá evoluce Eevee se svítícími žlutými kruhy.' },
+            { id: 212, name: 'Scizor', types: ['bug', 'steel'], en: 'Pincer Pokémon (#0212) — crimson metallic mantis whose claws look like menacing eyes.', cz: 'Klepetový Pokémon (#0212) — karmínově červená ocelová kudlanka s klepety připomínajícími oči.' },
+            { id: 248, name: 'Tyranitar', types: ['rock', 'dark'], en: 'Armor Pokémon (#0248) — towering green Godzilla-like kaiju with dark diamond belly armor.', cz: 'Pancířový Pokémon (#0248) — mohutný zelený obr připomínající Godzillu s tmavým krunýřem na břiše.' },
+            { id: 249, name: 'Lugia', types: ['psychic', 'flying'], en: 'Diving Pokémon (#0249) — silver-white guardian of the seas with huge hand-like wings and blue back plates.', cz: 'Potápěčský Pokémon (#0249) — stříbrno-bílý strážce moří s obřími křídly připomínajícími ruce.' },
+            { id: 250, name: 'Ho-Oh', types: ['fire', 'flying'], en: 'Rainbow Pokémon (#0250) — radiant crimson-and-gold phoenix with a feathered crest and multicolored tail.', cz: 'Duhový Pokémon (#0250) — zářivý červeno-zlatý fénix s chocholkou a duhovými ocasními pery.' },
+
+            // GEN III (Hoenn #0252-#0386)
+            { id: 252, name: 'Treecko', types: ['grass'], en: 'Wood Gecko Pokémon (#0252) — cool green gecko with a yellow belly and a dark-green two-lobed tail.', cz: 'Lesní gekon (#0252) — zelený gekon se žlutým bříškem a velkým tmavě zeleným ocasem.' },
+            { id: 255, name: 'Torchic', types: ['fire'], en: 'Chick Pokémon (#0255) — fluffy orange baby chick with a three-feathered flame crest on its head.', cz: 'Kuřecí Pokémon (#0255) — načechrané oranžové kuřátko s chocholkou ze tří pírek.' },
+            { id: 258, name: 'Mudkip', types: ['water'], en: 'Mud Fish Pokémon (#0258) — small blue mudskipper with orange star-shaped cheek gills and a tall head fin.', cz: 'Bahenní rybka (#0258) — malý modrý lezec s oranžovými žábrami na tvářích a ploutví na hlavě.' },
+            { id: 282, name: 'Gardevoir', types: ['psychic', 'fairy'], en: 'Embrace Pokémon (#0282) — elegant white-gowned humanoid with green hair and a red horn in its chest.', cz: 'Objímající Pokémon (#0282) — elegantní postava v bílých šatech se zelenými vlasy a rudým rohem na hrudi.' },
+            { id: 302, name: 'Sableye', types: ['dark', 'ghost'], en: 'Darkness Pokémon (#0302) — mischievous purple cave imp whose eyes are gleaming faceted diamonds.', cz: 'Temný Pokémon (#0302) — jeskynní skřítek s očima z broušených diamantů.' },
+            { id: 306, name: 'Aggron', types: ['steel', 'rock'], en: 'Iron Armor Pokémon (#0306) — heavy silver-plated bipedal dinosaur with twin steel horns.', cz: 'Železný pancíř (#0306) — těžce obrněný stříbrný dinosaurus se dvěma rohy.' },
+            { id: 359, name: 'Absol', types: ['dark'], en: 'Disaster Pokémon (#0359) — white-furred sphinx-like beast with a dark blue face and a scythe-shaped horn.', cz: 'Katastrofický Pokémon (#0359) — bílá šelma s tmavě modrou tváří a rohem ve tvaru kosy.' },
+            { id: 376, name: 'Metagross', types: ['steel', 'psychic'], en: 'Iron Leg Pokémon (#0376) — four-legged blue supercomputer spider with a bold silver "X" across its face.', cz: 'Železný Pokémon (#0376) — čtyřnohý modrý superpočítač se stříbrným křížem „X“ přes obličej.' },
+            { id: 384, name: 'Rayquaza', types: ['dragon', 'flying'], en: 'Sky High Pokémon (#0384) — emerald-green serpentine sky dragon patterned with glowing yellow rings.', cz: 'Nebeský Pokémon (#0384) — smaragdově zelený nebeský drak zdobený žlutými prstenci.' },
+
+            // GEN IV (Sinnoh #0387-#0493)
+            { id: 387, name: 'Turtwig', types: ['grass'], en: 'Tiny Leaf Pokémon (#0387) — green turtle with a brown earth shell and a two-leaf sprout on its head.', cz: 'Lístkový Pokémon (#0387) — zelená želvička s hliněným krunýřem a výhonkem na hlavě.' },
+            { id: 390, name: 'Chimchar', types: ['fire'], en: 'Chimp Pokémon (#0390) — agile orange-brown monkey whose tail has been replaced by a burning flame.', cz: 'Šimpanzí Pokémon (#0390) — hbitá opička, které místo ocasu plápolá oheň.' },
+            { id: 393, name: 'Piplup', types: ['water'], en: 'Penguin Pokémon (#0393) — proud blue-and-white chick penguin with a yellow crown-like beak.', cz: 'Tučňáčí Pokémon (#0393) — hrdý modro-bílý tučňáček se žlutým zobákem.' },
+            { id: 445, name: 'Garchomp', types: ['dragon', 'ground'], en: 'Mach Pokémon (#0445) — sleek hammerhead land-shark dragon with jet-wing fins on its arms.', cz: 'Mach Pokémon (#0445) — dravý žraločí drak s křídlovitými ploutvemi na pažích.' },
+            { id: 448, name: 'Lucario', types: ['fighting', 'steel'], en: 'Aura Pokémon (#0448) — blue-and-black jackal martial artist with aura-sensing dreadlocks and chest spike.', cz: 'Aurový Pokémon (#0448) — modro-černý šakalí bojovník s bodcem na hrudi.' },
+            { id: 470, name: 'Leafeon', types: ['grass'], en: 'Verdant Pokémon (#0470) — cream Eeveelution with leafy ears, a leaf tail, and green sprouts on its body.', cz: 'Zelený Pokémon (#0470) — krémová travní evoluce Eevee s ušima a ocasem z listů.' },
+            { id: 471, name: 'Glaceon', types: ['ice'], en: 'Fresh Snow Pokémon (#0471) — icy-blue Eeveelution with diamond-patterned fur and dangling crystal ear flaps.', cz: 'Sněhový Pokémon (#0471) — ledově modrá evoluce Eevee s krystalickými prameny u uší.' },
+            { id: 483, name: 'Dialga', types: ['steel', 'dragon'], en: 'Temporal Pokémon (#0483) — navy steel sauropod dragon carrying a glowing blue diamond in its chest.', cz: 'Časový Pokémon (#0483) — tmavě modrý ocelový drak s zářícím modrým diamantem na hrudi.' },
+            { id: 487, name: 'Giratina', types: ['ghost', 'dragon'], en: 'Renegade Pokémon (#0487) — six-legged shadow-and-gold wyvern with spiked shadowy wings and golden half-rings.', cz: 'Odpadlický Pokémon (#0487) — šestinohý stínový drak se zlatými půlkruhy kolem krku.' },
+            { id: 493, name: 'Arceus', types: ['normal'], en: 'Alpha Pokémon (#0493) — white divine qilin-like creator deity encircled by a golden wheel-shaped cross.', cz: 'Alfa Pokémon (#0493) — bílý božský stvořitel obepnutý zlatým křížovým kolem.' },
+
+            // GEN V (Unova #0494-#0649)
+            { id: 495, name: 'Snivy', types: ['grass'], en: 'Grass Snake Pokémon (#0495) — smug green-and-cream grass snake with yellow collar flaps and a three-pronged leaf tail.', cz: 'Travní had (#0495) — sebevědomý zelený had se žlutým límcem a listem na konci ocasu.' },
+            { id: 498, name: 'Tepig', types: ['fire'], en: 'Fire Pig Pokémon (#0498) — cheerful orange-and-black piglet with a red nose and a coiled ball-tipped tail.', cz: 'Ohnivé prasátko (#0498) — veselé oranžovo-černé selátko s červeným rypáčkem.' },
+            { id: 501, name: 'Oshawott', types: ['water'], en: 'Sea Otter Pokémon (#0501) — white-and-blue sea otter carrying a removable yellow scalchop shell on its belly.', cz: 'Mořská vydra (#0501) — modro-bílá vydra s odnímatelnou žlutou mušlí na břiše.' },
+            { id: 571, name: 'Zoroark', types: ['dark'], en: 'Illusion Fox Pokémon (#0571) — dark-gray bipedal fox with a voluminous crimson-and-black mane tied by a blue bead.', cz: 'Iluzorní liška (#0571) — tmavá liška s obrovskou karmínovou hřívou sepnutou modrou perlou.' },
+            { id: 609, name: 'Chandelure', types: ['ghost', 'fire'], en: 'Luring Pokémon (#0609) — haunted wrought-iron chandelier lit by eerie purple soul-flames.', cz: 'Lákající Pokémon (#0609) — strašidelný tepaný lustr hořící fialovými plameny.' },
+            { id: 612, name: 'Haxorus', types: ['dragon'], en: 'Axe Jaw Pokémon (#0612) — olive-and-black armored dragon famous for the huge crimson axe blades on its cheeks.', cz: 'Sekeročelistní Pokémon (#0612) — obrněný drak proslulý obřími červenými sekerami po stranách tlamy.' },
+            { id: 635, name: 'Hydreigon', types: ['dark', 'dragon'], en: 'Brutal Pokémon (#0635) — three-headed dark-blue hydra whose arms are two additional snapping dragon heads.', cz: 'Brutální Pokémon (#0635) — tříhlavá tmavě modrá hydra, jejíž ruce tvoří další dvě dračí hlavy.' },
+            { id: 637, name: 'Volcarona', types: ['bug', 'fire'], en: 'Sun Pokémon (#0637) — majestic white-furred moth with six bright orange wings spotted like solar flares.', cz: 'Sluneční Pokémon (#0637) — majestátní bílá můra se šesti jasně oranžovými křídly.' },
+
+            // GEN VI (Kalos #0650-#0721)
+            { id: 650, name: 'Chespin', types: ['grass'], en: 'Spiny Nut Pokémon (#0650) — brown chipmunk-like Pokémon wearing a spiky green chestnut hood.', cz: 'Ostnatý oříšek (#0650) — hnědý veverkovitý Pokémon v ostnaté zelené kaštanové kapuci.' },
+            { id: 653, name: 'Fennekin', types: ['fire'], en: 'Fox Pokémon (#0653) — yellow fennec fox with huge ears bursting with tufts of red-orange fur.', cz: 'Liščí Pokémon (#0653) — žlutý fenek s obrovskýma ušima, ze kterých trčí červeno-oranžové chomáče.' },
+            { id: 656, name: 'Froakie', types: ['water'], en: 'Bubble Frog Pokémon (#0656) — light-blue frog wearing a fluffy white scarf of "frubbles" around its neck.', cz: 'Bublinová žába (#0656) — světle modrá žabka s nadýchanou bílou šálou z bublin kolem krku.' },
+            { id: 658, name: 'Greninja', types: ['water', 'dark'], en: 'Ninja Pokémon (#0658) — sleek dark-blue frog ninja wrapped in its own long pink tongue as a scarf.', cz: 'Ninja Pokémon (#0658) — mrštný modrý žabí ninja omotaný vlastním dlouhým růžovým jazykem místo šály.' },
+            { id: 681, name: 'Aegislash', types: ['steel', 'ghost'], en: 'Royal Sword Pokémon (#0681) — possessed golden-and-purple broadsword carrying a regal crest shield.', cz: 'Královský meč (#0681) — zakletý zlato-fialový meč držící zdobený královský štít.' },
+            { id: 700, name: 'Sylveon', types: ['fairy'], en: 'Intertwining Pokémon (#0700) — pink-and-white Fairy Eeveelution adorned with ribbon-like feelers and bows.', cz: 'Proplétající Pokémon (#0700) — růžovo-bílá vílí evoluce Eevee ozdobená mašlemi a stuhami.' },
+            { id: 706, name: 'Goodra', types: ['dragon'], en: 'Dragon Pokémon (#0706) — friendly lavender slime dragon with dripping green spots and curled antennae.', cz: 'Dračí Pokémon (#0706) — přátelský levandulový slizový drak se zelenými kapkami.' },
+            { id: 716, name: 'Xerneas', types: ['fairy'], en: 'Life Pokémon (#0716) — majestic black-and-blue stag whose sweeping antlers glow with rainbow crystals.', cz: 'Životní Pokémon (#0716) — majestátní jelen s obřími parohy zářícími duhovými drahokamy.' },
+
+            // GEN VII (Alola #0722-#0809)
+            { id: 722, name: 'Rowlet', types: ['grass', 'flying'], en: 'Grass Quill Pokémon (#0722) — round tan barn owl sporting a crisp green two-leaf bow tie.', cz: 'Travní sova (#0722) — kulatá hnědá sovička se stylovým zeleným motýlkem ze dvou lístků.' },
+            { id: 725, name: 'Litten', types: ['fire'], en: 'Fire Cat Pokémon (#0725) — sleek black-and-red kitten with yellow eyes and fiery whiskers.', cz: 'Ohnivá kočka (#0725) — černočervené kotě se žlutýma očima a ohnivými vousky.' },
+            { id: 728, name: 'Popplio', types: ['water'], en: 'Sea Lion Pokémon (#0728) — playful blue circus sea lion with a pink clown nose and ruffled light-blue collar.', cz: 'Lachtaní Pokémon (#0728) — hravý modrý cirkusový lachtan s růžovým čumáčkem a límcem.' },
+            { id: 745, name: 'Lycanroc', types: ['rock'], en: 'Wolf Pokémon (#0745) — sandy-brown rocky wolf (Midday Form) with sharp stone spikes jutting from its mane.', cz: 'Vlčí Pokémon (#0745) — pískově hnědý kamenný vlk s ostrými kameny v hřívě.' },
+            { id: 778, name: 'Mimikyu', types: ['ghost', 'fairy'], en: 'Disguise Pokémon (#0778) — lonely shadow creature hiding under a handmade Pikachu rag costume with crayon eyes.', cz: 'Přestrojený Pokémon (#0778) — osamělý duch schovaný pod hadrovým převlekem napodobujícím Pikachu.' },
+            { id: 785, name: 'Tapu Koko', types: ['electric', 'fairy'], en: 'Land Spirit Pokémon (#0785) — orange-and-black guardian deity with a tall yellow mohawk and bird-head shields.', cz: 'Strážce ostrova (#0785) — oranžovo-černý strážce se žlutým čírem a štíty ve tvaru ptačí hlavy.' },
+            { id: 791, name: 'Solgaleo', types: ['psychic', 'steel'], en: 'Sunne Pokémon (#0791) — colossal white metallic lion whose radiant golden mane resembles the sun.', cz: 'Sluneční Pokémon (#0791) — obrovský bílý kovový lev se zářivou zlatou hřívou jako slunce.' },
+            { id: 792, name: 'Lunala', types: ['psychic', 'ghost'], en: 'Moone Pokémon (#0792) — cosmic night-sky bat whose sweeping golden-rimmed wings form a crescent moon.', cz: 'Měsíční Pokémon (#0792) — vesmírný netopýr, jehož zlatě lemovaná křídla tvoří srpek měsíce.' },
+
+            // GEN VIII (Galar & Hisui #0810-#0905)
+            { id: 810, name: 'Grookey', types: ['grass'], en: 'Chimp Pokémon (#0810) — bright-green monkey carrying a wooden drumming stick tucked into its leafy hair.', cz: 'Šimpanzí Pokémon (#0810) — jasně zelená opička s dřevěnou paličkou zapíchnutou ve vlasech.' },
+            { id: 813, name: 'Scorbunny', types: ['fire'], en: 'Rabbit Pokémon (#0813) — energetic white bunny with orange ears, feet, and a bandage-like strip across its nose.', cz: 'Králičí Pokémon (#0813) — energický bílý králíček s oranžovýma ušima a páskou přes nos.' },
+            { id: 816, name: 'Sobble', types: ['water'], en: 'Water Lizard Pokémon (#0816) — timid blue chameleon with a tall yellow head fin and a curled tail.', cz: 'Vodní ještěrka (#0816) — plachý modrý chameleon se žlutou ploutví na hlavě.' },
+            { id: 823, name: 'Corviknight', types: ['flying', 'steel'], en: 'Raven Pokémon (#0823) — imposing knight-armored black-and-steel raven that serves as Galar’s flying taxi.', cz: 'Havraní Pokémon (#0823) — mohutný ocelový havran v rytířském brnění.' },
+            { id: 849, name: 'Toxtricity', types: ['electric', 'poison'], en: 'Punk Pokémon (#0849) — purple-and-yellow punk-rock lizard that strums the organ ridges on its chest like a guitar.', cz: 'Punkový Pokémon (#0849) — fialovo-žlutý punk-rockový ještěr, který hraje na výstupky na hrudi jako na kytaru.' },
+            { id: 887, name: 'Dragapult', types: ['dragon', 'ghost'], en: 'Stealth Pokémon (#0887) — stealth-bomber-headed phantom dragon carrying two baby Dreepy inside its horns.', cz: 'Maskovaný Pokémon (#0887) — přízračný drak s hlavou připomínající neviditelný bombardér.' },
+            { id: 888, name: 'Zacian', types: ['fairy', 'steel'], en: 'Warrior Pokémon (#0888) — regal cyan-and-magenta wolf hero wielding a giant golden sword in its jaws.', cz: 'Válečnický Pokémon (#0888) — královský azurovo-purpurový vlk třímající v tlamě obří zlatý meč.' },
+            { id: 900, name: 'Kleavor', types: ['bug', 'rock'], en: 'Axe Pokémon (#0900) — Hisuian Scyther evolution whose arms are massive chipped black obsidian stone axes.', cz: 'Sekerový Pokémon (#0900) — hisuiská evoluce Scythera s obrovskými kamennými sekerami místo paží.' },
+
+            // GEN IX (Paldea #0906-#1025)
+            { id: 906, name: 'Sprigatito', types: ['grass'], en: 'Grass Cat Pokémon (#0906) — Paldean green kitten with a leaf-shaped darker green mask around its pink eyes.', cz: 'Travní kočka (#0906) — paldejské zelené kotě s tmavě zelenou maskou ve tvaru listu kolem očí.' },
+            { id: 908, name: 'Meowscarada', types: ['grass', 'dark'], en: 'Magician Pokémon (#0908) — masked Paldean grass-lynx stage magician accompanied by a floating flower bomb.', cz: 'Kouzelník (#0908) — maskovaný paldejský rys-iluzionista se vznášejícím se květinovým balónkem.' },
+            { id: 909, name: 'Fuecoco', types: ['fire'], en: 'Fire Croc Pokémon (#0909) — round red Paldean crocodile with a white face mask and a yellow belly square.', cz: 'Ohnivý krokodýl (#0909) — baculatý červený paldejský krokodýlek s bílou maskou na tváři.' },
+            { id: 911, name: 'Skeledirge', types: ['fire', 'ghost'], en: 'Singer Pokémon (#0911) — colossal Day-of-the-Dead-inspired fire crocodile with a fiery bird perched on its snout.', cz: 'Zpěvák (#0911) — mohutný krokodýl inspirovaný Dnem mrtvých s ohnivým ptáčkem na čenichu.' },
+            { id: 912, name: 'Quaxly', types: ['water'], en: 'Duckling Pokémon (#0912) — tidy white Paldean duckling with a sleek blue pompadour hairdo.', cz: 'Kachňátko (#0912) — upravené bílé paldejské kachňátko s uhlazeným modrým účesem.' },
+            { id: 914, name: 'Quaquaval', types: ['water', 'fighting'], en: 'Dancer Pokémon (#0914) — flamboyant carnival peacock-duck dancer trailed by shimmering watery tail feathers.', cz: 'Tanečník (#0914) — karnevalový páv-kachna s vějířem z třpytivých vodních per.' },
+            { id: 915, name: 'Lechonk', types: ['normal'], en: 'Hog Pokémon (#0915) — round dark-brown Paldean piglet with cream-colored eye markings and a pink snout.', cz: 'Prasečí Pokémon (#0915) — baculaté tmavě hnědé paldejské selátko se světlými skvrnami pod očima.' },
+            { id: 923, name: 'Pawmot', types: ['electric', 'fighting'], en: 'Hands-On Pokémon (#0923) — fluffy orange Paldean marmot standing upright with spiky hair and defibrillator palms.', cz: 'Přikládající Pokémon (#0923) — huňatý oranžový paldejský svišť stojící na zadních.' },
+            { id: 937, name: 'Ceruledge', types: ['fire', 'ghost'], en: 'Fire Blades Pokémon (#0937) — dark indigo knight whose arms end in blazing spectral purple-and-blue swords.', cz: 'Ohnivé čepele (#0937) — temný rytíř, jehož paže končí planoucími přízračnými meči.' },
+            { id: 959, name: 'Tinkaton', types: ['fairy', 'steel'], en: 'Hammer Pokémon (#0959) — small pink Paldean fairy wielding a gigantic scrap-metal hammer larger than its body.', cz: 'Kladivový Pokémon (#0959) — malá růžová paldejská víla třímající obrovské kovové kladivo.' },
+            { id: 970, name: 'Glimmora', types: ['rock', 'poison'], en: 'Ore Pokémon (#0970) — floating crystalline blue-and-teal flower made of toxic Tera-like crystal petals.', cz: 'Rudný Pokémon (#0970) — vznášející se krystalický modro-tyrkysový květ z jedovatých krystalů.' },
+            { id: 977, name: 'Dondozo', types: ['water'], en: 'Big Catfish Pokémon (#0977) — massive navy-blue sushi-chef catfish with a white headband and yellow whiskers.', cz: 'Velký sumec (#0977) — obrovský tmavě modrý sumec s bílou čelenkou a žlutými vousy.' },
+            { id: 987, name: 'Flutter Mane', types: ['ghost', 'fairy'], en: 'Paradox Pokémon (#0987) — ancient prehistoric Misdreavus with wild flowing magenta-and-teal hair.', cz: 'Paradoxní Pokémon (#0987) — pravěká podoba Misdreavus s divoce vlající purpurovou hřívou.' },
+            { id: 1000, name: 'Gholdengo', types: ['steel', 'ghost'], en: 'Coin Entity Pokémon (#1000) — the milestone 1,000th Pokémon, composed entirely of 1,000 stacked golden coins!', cz: 'Mincovní bytost (#1000) — jubilejní 1 000. Pokémon v Pokédexu, tvořený tisícem zlatých mincí!' },
+            { id: 1007, name: 'Koraidon', types: ['fighting', 'dragon'], en: 'Paradox Pokémon (#1007) — Scarlet’s crimson feathered Winged King dragon with a large wheel-like throat sac.', cz: 'Paradoxní Pokémon (#1007) — karmínový opeřený drak ze hry Scarlet s velkým kruhovým vakem na hrudi.' },
+            { id: 1008, name: 'Miraidon', types: ['electric', 'dragon'], en: 'Paradox Pokémon (#1008) — Violet’s futuristic violet cyber-serpent dragon with glowing pixel eyes and jet thrusters.', cz: 'Paradoxní Pokémon (#1008) — futuristický fialový kyber-drak ze hry Violet se zářícíma pixelovýma očima.' },
+            { id: 1017, name: 'Ogerpon', types: ['grass'], en: 'Mask Pokémon (#1017) — Teal Mask guardian of Kitakami wearing an ornate turquoise-and-orange ogre mask.', cz: 'Maskovaný Pokémon (#1017) — strážce Kitakami nosící zdobenou tyrkysovo-oranžovou masku.' },
+            { id: 1024, name: 'Terapagos', types: ['normal'], en: 'Tera Pokémon (#1024) — shimmering crystalline blue-and-gold turtle embodying the Terastal phenomenon.', cz: 'Tera Pokémon (#1024) — třpytivá krystalická modro-zlatá želva ztělesňující fenomén Terastal.' }
+        ];
+
+        /**
+         * 4. UI TRANSLATION DICTIONARY (ENGLISH DEFAULT & CZECH)
+         */
+        const I18N = {
+            en: {
+                pageTitle: "Who's That Pokémon? — Visual Quiz (Gen 1–9)",
+                brandHTML: `Who's That <span class="text-rose-500">Pokémon?</span>`,
+                headerSubtitle: 'Gen I–IX • Official Artwork Quiz',
+                menuBtn: 'Menu',
+                rosterCore: (n) => `${n} Core Loaded`,
+                rosterAll: (n) => `${n.toLocaleString()} Pokémon Ready`,
+                menuBadge: 'Visual Pokédex Challenge • #0001–#1025',
+                menuTitle: "Who's That Pokémon?",
+                menuDesc: 'Identify Pokémon from their official artwork across all 9 generations. Missed a Pokémon? Get an instant <strong class="text-slate-200">Memory Clue</strong> with Pokédex stats, types, and design origin!',
+                labelVisualMode: '1. Visual Mode',
+                vmodeNormalTitle: 'Normal Artwork',
+                vmodeNormalDesc: 'Full-color official Sugimori artwork',
+                vmodeSilTitle: 'Silhouette Mode',
+                vmodeSilDesc: 'Classic dark outline — reveals color after guess!',
+                labelGenFilter: '2. Select Generation / Region',
+                poolAvailable: (n) => `${n.toLocaleString()} Pokémon available`,
+                labelQCount: '3. Session Length',
+                countQuick: 'Quick 15',
+                countStd: 'Standard 30',
+                countMara: 'Marathon 50',
+                countAll: (n) => `All (${n})`,
+                btnStartText: 'Start Quiz',
+                btnMenuMissed: (n) => `Practice Missed (${n})`,
+                menuFooterShuffle: '🔀 Question queue &amp; 4 answer choices shuffle every run',
+                menuFooterKeys: '⌨️ Shortcuts: <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300">1–4</kbd> &amp; <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300">Enter</kbd>',
+                quizQuestionLabel: 'Pokémon',
+                quizScoreTitle: 'Correct answers',
+                quizWrongTitle: 'Wrong answers',
+                stageSilPrompt: "Who's That Pokémon?",
+                stageNormPrompt: 'Identify this Pokémon',
+                stageRevealed: 'Revealed!',
+                clueHeader: 'Memory Clue:',
+                correctTitle: 'Correct!',
+                correctStreakTitle: (s) => `Correct! ${s} in a row 🔥`,
+                wrongTitle: 'Not quite!',
+                wrongCorrectIs: (name) => `This Pokémon is <span class="text-emerald-400 font-extrabold underline decoration-emerald-500/50 underline-offset-4">${name}</span>`,
+                nextQuestionBtn: 'Next Pokémon',
+                showResultsBtn: 'Show Results',
+                resultTitle: 'Challenge Complete!',
+                sub100: 'Flawless Pokédex mastery! You recognized every single Pokémon!',
+                sub80: 'Impressive trainer skills! You know your Pokémon inside out.',
+                sub50: 'Solid run! Review your missed Pokémon below and drill them again.',
+                subLow: 'Keep training! Use the Memory Clues below to lock them in.',
+                statAccuracy: 'Accuracy',
+                statCorrect: 'Correct',
+                statStreak: 'Best Streak',
+                btnRetryMistakes: (n) => `<span>🎯</span><span>Practice Missed Pokémon (${n})</span>`,
+                btnRestartMode: '<span>🔄</span><span>Play Again (New Shuffle)</span>',
+                btnBackMenu: 'Main Menu',
+                mistakesHeading: '<span>📋</span> Missed Pokémon &amp; Memory Clues:',
+                yourAnsLabel: 'Yours:',
+                rightAnsLabel: 'Correct:',
+                footerText: "Who's That Pokémon? • Official Artwork Quiz (Gen I–IX • #0001–#1025)",
+                dynamicClueFallback: (name, dexStr, genLabel) => `${name} (${dexStr}) originates from ${genLabel}. Study its silhouette, posture, and signature color palette to recognize it at a glance!`
+            },
+            cz: {
+                pageTitle: 'Poznej Pokémona podle obrázku — Vizuální kvíz (Gen 1–9)',
+                brandHTML: `Poznej <span class="text-rose-500">Pokémona</span>`,
+                headerSubtitle: 'Gen I–IX • Kvíz podle oficiálních obrázků',
+                menuBtn: 'Menu',
+                rosterCore: (n) => `Načteno ${n} základních`,
+                rosterAll: (n) => `Připraveno ${n.toLocaleString('cs-CZ')} Pokémonů`,
+                menuBadge: 'Vizuální výzva Pokédexu • #0001–#1025',
+                menuTitle: 'Poznej Pokémona podle obrázku',
+                menuDesc: 'Uhádni Pokémona podle jeho oficiální ilustrace ze všech 9 generací. Při každé chybě získáš chytrou <strong class="text-slate-200">paměťovou pomůcku</strong> s číslem v Pokédexu, typy i popisem vzhledu!',
+                labelVisualMode: '1. Vizuální režim',
+                vmodeNormalTitle: 'Normální obrázek',
+                vmodeNormalDesc: 'Plnobarevná oficiální ilustrace',
+                vmodeSilTitle: 'Režim siluety',
+                vmodeSilDesc: 'Klasický tmavý obrys — barvy se odhalí po tipu!',
+                labelGenFilter: '2. Výběr generace / regionu',
+                poolAvailable: (n) => `K dispozici ${n.toLocaleString('cs-CZ')} Pokémonů`,
+                labelQCount: '3. Délka testu',
+                countQuick: 'Rychlý 15',
+                countStd: 'Standard 30',
+                countMara: 'Maraton 50',
+                countAll: (n) => `Všichni (${n})`,
+                btnStartText: 'Spustit kvíz',
+                btnMenuMissed: (n) => `Procvičit chyby (${n})`,
+                menuFooterShuffle: '🔀 Pořadí otázek i 4 možností se vždy náhodně míchá',
+                menuFooterKeys: '⌨️ Klávesové zkratky: <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300">1–4</kbd> a <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-slate-300">Enter</kbd>',
+                quizQuestionLabel: 'Pokémon',
+                quizScoreTitle: 'Správné odpovědi',
+                quizWrongTitle: 'Chybné odpovědi',
+                stageSilPrompt: 'Kdo je ten Pokémon?',
+                stageNormPrompt: 'Poznej tohoto Pokémona',
+                stageRevealed: 'Odhaleno!',
+                clueHeader: 'Jak si ho zapamatovat:',
+                correctTitle: 'Správně!',
+                correctStreakTitle: (s) => `Správně! Série ${s} v řadě 🔥`,
+                wrongTitle: 'Špatná odpověď!',
+                wrongCorrectIs: (name) => `Správný Pokémon je <span class="text-emerald-400 font-extrabold underline decoration-emerald-500/50 underline-offset-4">${name}</span>`,
+                nextQuestionBtn: 'Další Pokémon',
+                showResultsBtn: 'Zobrazit výsledky',
+                resultTitle: 'Výzva dokončena!',
+                sub100: 'Absolutní mistrovství Pokédexu! Poznal jsi úplně každého Pokémona!',
+                sub80: 'Skvělý výkon! Pokémony máš opravdu v malíku.',
+                sub50: 'Dobrý základ! Projdi si chybné Pokémony níže a zkus je procvičit.',
+                subLow: 'Trénink dělá mistra! Pomůcky níže ti pomohou si je zapamatovat.',
+                statAccuracy: 'Úspěšnost',
+                statCorrect: 'Správně',
+                statStreak: 'Nejdelší série',
+                btnRetryMistakes: (n) => `<span>🎯</span><span>Procvičit chybné Pokémony (${n})</span>`,
+                btnRestartMode: '<span>🔄</span><span>Hrát znovu (nové zamíchání)</span>',
+                btnBackMenu: 'Hlavní menu',
+                mistakesHeading: '<span>📋</span> Chybní Pokémoni a paměťové pomůcky:',
+                yourAnsLabel: 'Tvá:',
+                rightAnsLabel: 'Správně:',
+                footerText: 'Poznej Pokémona podle obrázku • Oficiální ilustrace (Gen I–IX • #0001–#1025)',
+                dynamicClueFallback: (name, dexStr, genLabel) => `${name} (${dexStr}) pochází z oblasti ${genLabel}. Všimni si jeho typické siluety, postoje a barevné kombinace!`
+            }
+        };
+
+        /**
+         * 5. APPLICATION STATE
+         */
+        let state = {
+            lang: 'en',              // Default language = English
+            visualMode: 'silhouette',// 'normal' | 'silhouette'
+            selectedGen: 'all',      // 'all' | '1'..'9'
+            questionCount: 15,       // 15 | 30 | 50 | 'all'
+            rosterMap: new Map(),    // id -> { id, name, types?, en?, cz?, apiFetched? }
+            fullRosterLoaded: false,
+            questions: [],
+            currentIndex: 0,
+            score: 0,
+            wrongCount: 0,
+            streak: 0,
+            maxStreak: 0,
+            roundMistakes: [],       // Mistakes in current round
+            sessionMistakePool: [],  // Persistent missed Pokémon across rounds
+            answeredCurrent: false,
+            lastSelectedId: null,
+            currentOptions: [],      // 4 Pokémon objects for current question
+            isMistakePractice: false
+        };
+
+        // Initialize rosterMap with embedded 96 curated Pokémon immediately
+        CURATED_POKEMON.forEach(p => {
+            state.rosterMap.set(p.id, { ...p, curated: true });
+        });
+
+        /**
+         * 6. POKEAPI BACKGROUND ROSTER & SPECIES DETAILS FETCHER
+         */
+        function formatPokeApiName(rawName, id) {
+            // Clean special hyphenated forms in PokeAPI (e.g. "flutter-mane" -> "Flutter Mane", "mr-mime" -> "Mr. Mime")
+            const specialNames = {
+                29: 'Nidoran♀',
+                32: 'Nidoran♂',
+                83: "Farfetch'd",
+                122: 'Mr. Mime',
+                250: 'Ho-Oh',
+                439: 'Mime Jr.',
+                474: 'Porygon-Z',
+                772: 'Type: Null',
+                782: 'Jangmo-o',
+                783: 'Hakamo-o',
+                784: 'Kommo-o',
+                865: "Sirfetch'd",
+                866: 'Mr. Rime',
+                1001: 'Wo-Chien',
+                1002: 'Chien-Pao',
+                1003: 'Ting-Lu',
+                1004: 'Chi-Yu'
+            };
+            if (specialNames[id]) return specialNames[id];
+            return rawName
+                .split('-')
+                .map(part => part.charAt(0).toUpperCase() + part.slice(1))
+                .join(' ');
+        }
+
+        async function loadFullRosterInBackground() {
+            try {
+                const res = await fetch('https://pokeapi.co/api/v2/pokemon?limit=1025');
+                if (!res.ok) return;
+                const data = await res.json();
+                if (!data || !Array.isArray(data.results)) return;
+
+                data.results.forEach((entry, index) => {
+                    const id = index + 1;
+                    if (!state.rosterMap.has(id)) {
+                        state.rosterMap.set(id, {
+                            id,
+                            name: formatPokeApiName(entry.name, id),
+                            types: null,
+                            en: null,
+                            cz: null,
+                            curated: false
+                        });
+                    }
+                });
+
+                state.fullRosterLoaded = true;
+                updateRosterStatusUI();
+                updatePoolCountDisplay();
+            } catch (err) {
+                // Silent fallback to the 96 embedded curated Pokémon if offline
+            }
+        }
+
+        // Fetch types & Pokédex flavor text/genus from PokeAPI for non-curated Pokémon on demand
+        const speciesFetchPromises = new Map();
+        async function ensurePokemonDetails(pokemon) {
+            if (pokemon.curated || pokemon.detailsLoaded) return pokemon;
+            if (speciesFetchPromises.has(pokemon.id)) {
+                return speciesFetchPromises.get(pokemon.id);
+            }
+
+            const promise = (async () => {
+                try {
+                    const [pokeRes, speciesRes] = await Promise.all([
+                        fetch(`https://pokeapi.co/api/v2/pokemon/${pokemon.id}`),
+                        fetch(`https://pokeapi.co/api/v2/pokemon-species/${pokemon.id}`)
+                    ]);
+
+                    if (pokeRes.ok) {
+                        const pokeData = await pokeRes.json();
+                        pokemon.types = pokeData.types
+                            .sort((a, b) => a.slot - b.slot)
+                            .map(t => t.type.name);
+                    }
+
+                    if (speciesRes.ok) {
+                        const spData = await speciesRes.json();
+                        const enGenusObj = (spData.genera || []).find(g => g.language.name === 'en');
+                        const enFlavorObj = (spData.flavor_text_entries || []).find(f => f.language.name === 'en');
+                        const genus = enGenusObj ? enGenusObj.genus : 'Pokémon';
+                        const flavor = enFlavorObj
+                            ? enFlavorObj.flavor_text.replace(/[\n\f\r]+/g, ' ').replace(/\s+/g, ' ').trim()
+                            : '';
+
+                        const genObj = getGenByDexId(pokemon.id);
+                        const dexStr = formatDexNumber(pokemon.id);
+
+                        pokemon.en = `${genus} (${dexStr} • ${genObj.enFull})${flavor ? ' — ' + flavor : ''}`;
+                        pokemon.cz = `${genus} (${dexStr} • ${genObj.czFull})${flavor ? ' — Pokédex: „' + flavor + '“' : ''}`;
+                    }
+                } catch (e) {
+                    // Fallback handled gracefully in getPokemonClue()
+                }
+                pokemon.detailsLoaded = true;
+                return pokemon;
+            })();
+
+            speciesFetchPromises.set(pokemon.id, promise);
+            return promise;
+        }
+
+        /**
+         * 7. HELPER UTILITIES
+         */
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function formatDexNumber(id) {
+            return `#${String(id).padStart(4, '0')}`;
+        }
+
+        function getArtworkUrl(id) {
+            return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
+        }
+
+        function getSpriteFallbackUrl(id) {
+            return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
+        }
+
+        function getOfflineSvgPlaceholder(name) {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+                <circle cx="100" cy="100" r="84" fill="#1e293b" stroke="#475569" stroke-width="8"/>
+                <path d="M16 100 H184" stroke="#475569" stroke-width="8"/>
+                <circle cx="100" cy="100" r="24" fill="#0f172a" stroke="#94a3b8" stroke-width="8"/>
+            </svg>`;
+            return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+        }
+
+        function getPoolForGen(genId) {
+            const all = Array.from(state.rosterMap.values());
+            if (genId === 'all') return all;
+            const genObj = GENERATIONS.find(g => g.id === genId) || GENERATIONS[0];
+            return all.filter(p => p.id >= genObj.min && p.id <= genObj.max);
+        }
+
+        function getPokemonClue(pokemon, lang = state.lang) {
+            if (lang === 'cz' && pokemon.cz) return pokemon.cz;
+            if (lang === 'en' && pokemon.en) return pokemon.en;
+            if (pokemon.en) return pokemon.en;
+
+            const genObj = getGenByDexId(pokemon.id);
+            const genLabel = lang === 'cz' ? genObj.czFull : genObj.enFull;
+            return I18N[lang].dynamicClueFallback(pokemon.name, formatDexNumber(pokemon.id), genLabel);
+        }
+
+        function renderTypeBadgesHTML(types, lang = state.lang) {
+            if (!types || types.length === 0) return '';
+            return types.map(typeKey => {
+                const tInfo = TYPES[typeKey];
+                if (!tInfo) return '';
+                const label = lang === 'cz' ? tInfo.cz : tInfo.en;
+                const lightBg = ['electric', 'ice', 'rock'].includes(typeKey);
+                return `
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-extrabold tracking-wide shadow-sm ${lightBg ? 'text-slate-950' : 'text-white'}"
+                          style="background-color: ${tInfo.color}; ${lightBg ? '' : 'text-shadow: 0 1px 2px rgba(0,0,0,0.45);'}">
+                        <span>${tInfo.icon}</span>
+                        <span>${label}</span>
+                    </span>
+                `;
+            }).join('');
+        }
+
+        /**
+         * 8. LANGUAGE SWITCHER & MENU RENDERING
+         */
+        function setLanguage(newLang) {
+            if (newLang !== 'en' && newLang !== 'cz') return;
+            state.lang = newLang;
+            document.documentElement.lang = newLang === 'cz' ? 'cs' : 'en';
+
+            const btnEn = document.getElementById('lang-btn-en');
+            const btnCz = document.getElementById('lang-btn-cz');
+            if (newLang === 'en') {
+                btnEn.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all cursor-pointer bg-rose-500 text-white shadow';
+                btnCz.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all cursor-pointer text-slate-400 hover:text-white';
+            } else {
+                btnCz.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all cursor-pointer bg-rose-500 text-white shadow';
+                btnEn.className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all cursor-pointer text-slate-400 hover:text-white';
+            }
+
+            applyTranslations();
+
+            // Re-render current active view seamlessly without resetting quiz progress
+            const quizVisible = !document.getElementById('screen-quiz').classList.contains('hidden');
+            const resultsVisible = !document.getElementById('screen-results').classList.contains('hidden');
+
+            if (quizVisible && state.questions.length > 0) {
+                renderQuestion(true);
+            }
+            if (resultsVisible) {
+                renderResultsContent();
+            }
+        }
+
+        function applyTranslations() {
+            const t = I18N[state.lang];
+            document.title = t.pageTitle;
+            document.getElementById('brand-title').innerHTML = t.brandHTML;
+            document.getElementById('header-subtitle').textContent = t.headerSubtitle;
+            document.getElementById('btn-home').textContent = t.menuBtn;
+
+            updateRosterStatusUI();
+
+            // Menu screen
+            document.getElementById('menu-badge').textContent = t.menuBadge;
+            document.getElementById('menu-title').textContent = t.menuTitle;
+            document.getElementById('menu-desc').innerHTML = t.menuDesc;
+
+            document.getElementById('label-visual-mode').textContent = t.labelVisualMode;
+            document.getElementById('vmode-normal-title').textContent = t.vmodeNormalTitle;
+            document.getElementById('vmode-normal-desc').textContent = t.vmodeNormalDesc;
+            document.getElementById('vmode-silhouette-title').textContent = t.vmodeSilTitle;
+            document.getElementById('vmode-silhouette-desc').textContent = t.vmodeSilDesc;
+
+            document.getElementById('label-gen-filter').textContent = t.labelGenFilter;
+            document.getElementById('label-q-count').textContent = t.labelQCount;
+
+            document.getElementById('btn-start-text').textContent = t.btnStartText;
+            document.getElementById('menu-footer-shuffle').innerHTML = t.menuFooterShuffle;
+            document.getElementById('menu-footer-keys').innerHTML = t.menuFooterKeys;
+
+            renderVisualModeButtons();
+            renderGenPills();
+            renderCountPills();
+            updateMenuMistakeButton();
+
+            // Quiz labels
+            document.getElementById('quiz-question-label').textContent = t.quizQuestionLabel;
+            document.getElementById('quiz-score-wrap').title = t.quizScoreTitle;
+            document.getElementById('quiz-wrong-wrap').title = t.quizWrongTitle;
+            document.getElementById('clue-label').innerHTML = `<span>💡</span> <span>${t.clueHeader}</span>`;
+
+            // Results labels
+            document.getElementById('result-title').textContent = t.resultTitle;
+            document.getElementById('stat-accuracy-label').textContent = t.statAccuracy;
+            document.getElementById('stat-correct-label').textContent = t.statCorrect;
+            document.getElementById('stat-streak-label').textContent = t.statStreak;
+            document.getElementById('btn-restart-mode').innerHTML = t.btnRestartMode;
+            document.getElementById('btn-back-menu').textContent = t.btnBackMenu;
+            document.getElementById('mistakes-heading').innerHTML = t.mistakesHeading;
+
+            // Footer
+            document.getElementById('app-footer').textContent = t.footerText;
+        }
+
+        function updateRosterStatusUI() {
+            const t = I18N[state.lang];
+            const pill = document.getElementById('roster-status-pill');
+            const dot = document.getElementById('roster-dot');
+            const text = document.getElementById('roster-status-text');
+            pill.classList.remove('hidden');
+
+            const total = state.rosterMap.size;
+            if (state.fullRosterLoaded) {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                text.textContent = t.rosterAll(total);
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+                text.textContent = t.rosterCore(total);
+            }
+        }
+
+        function selectVisualMode(mode) {
+            state.visualMode = mode;
+            renderVisualModeButtons();
+        }
+
+        function renderVisualModeButtons() {
+            const normBtn = document.getElementById('vmode-normal-btn');
+            const silBtn = document.getElementById('vmode-silhouette-btn');
+
+            if (state.visualMode === 'normal') {
+                normBtn.className = 'p-4 rounded-2xl border-2 border-sky-500 bg-sky-950/35 text-left transition-all cursor-pointer flex items-center gap-3.5 shadow-lg shadow-sky-500/10';
+                silBtn.className = 'p-4 rounded-2xl border-2 border-slate-800 bg-slate-900/70 hover:border-slate-700 text-left transition-all cursor-pointer flex items-center gap-3.5 opacity-80 hover:opacity-100';
+            } else {
+                silBtn.className = 'p-4 rounded-2xl border-2 border-amber-500 bg-amber-950/35 text-left transition-all cursor-pointer flex items-center gap-3.5 shadow-lg shadow-amber-500/10';
+                normBtn.className = 'p-4 rounded-2xl border-2 border-slate-800 bg-slate-900/70 hover:border-slate-700 text-left transition-all cursor-pointer flex items-center gap-3.5 opacity-80 hover:opacity-100';
+            }
+        }
+
+        function selectGeneration(genId) {
+            state.selectedGen = genId;
+            renderGenPills();
+            renderCountPills();
+        }
+
+        function renderGenPills() {
+            const container = document.getElementById('gen-pills-container');
+            container.innerHTML = GENERATIONS.map(g => {
+                const isSelected = state.selectedGen === g.id;
+                const label = state.lang === 'cz' ? g.czShort : g.enShort;
+                const sub = g.id === 'all' ? '#0001–1025' : `#${g.min}–${g.max}`;
+                return `
+                    <button type="button" onclick="selectGeneration('${g.id}')"
+                        class="px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                            isSelected
+                                ? 'bg-rose-500/20 border-rose-500 text-white shadow-md shadow-rose-500/10'
+                                : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-800/80'
+                        }">
+                        <div class="font-extrabold text-xs sm:text-sm leading-tight">${label}</div>
+                        <div class="font-mono text-[10px] ${isSelected ? 'text-rose-300' : 'text-slate-500'} mt-0.5">${sub}</div>
+                    </button>
+                `;
+            }).join('');
+            updatePoolCountDisplay();
+        }
+
+        function updatePoolCountDisplay() {
+            const t = I18N[state.lang];
+            const pool = getPoolForGen(state.selectedGen);
+            document.getElementById('selected-pool-count').textContent = t.poolAvailable(pool.length);
+        }
+
+        function selectQuestionCount(cnt) {
+            state.questionCount = cnt;
+            renderCountPills();
+        }
+
+        function renderCountPills() {
+            const t = I18N[state.lang];
+            const poolSize = getPoolForGen(state.selectedGen).length;
+            const choices = [
+                { id: 15, label: t.countQuick },
+                { id: 30, label: t.countStd },
+                { id: 50, label: t.countMara },
+                { id: 'all', label: t.countAll(poolSize) }
+            ];
+
+            const container = document.getElementById('count-pills-container');
+            container.innerHTML = choices.map(c => {
+                const isSelected = state.questionCount === c.id;
+                return `
+                    <button type="button" onclick="selectQuestionCount(${typeof c.id === 'string' ? `'${c.id}'` : c.id})"
+                        class="py-2.5 px-3 rounded-xl border font-bold text-xs sm:text-sm text-center transition-all cursor-pointer ${
+                            isSelected
+                                ? 'bg-sky-500/20 border-sky-400 text-white shadow-md shadow-sky-500/10'
+                                : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-800/80'
+                        }">
+                        ${c.label}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function updateMenuMistakeButton() {
+            const t = I18N[state.lang];
+            const btn = document.getElementById('btn-menu-practice-missed');
+            const label = document.getElementById('btn-menu-missed-text');
+            if (state.sessionMistakePool.length > 0) {
+                btn.classList.remove('hidden');
+                label.textContent = t.btnMenuMissed(state.sessionMistakePool.length);
+            } else {
+                btn.classList.add('hidden');
+            }
+        }
+
+        /**
+         * 9. QUIZ ENGINE (FISHER-YATES QUEUE & DISTRACTOR GENERATION)
+         */
+        function startQuiz(customPool = null) {
+            state.isMistakePractice = Boolean(customPool);
+            const pool = customPool ? [...customPool] : getPoolForGen(state.selectedGen);
+            const shuffledPool = shuffleArray(pool);
+
+            if (customPool || state.questionCount === 'all') {
+                state.questions = shuffledPool;
+            } else {
+                const limit = Math.min(Number(state.questionCount), shuffledPool.length);
+                state.questions = shuffledPool.slice(0, limit);
+            }
+
+            state.currentIndex = 0;
+            state.score = 0;
+            state.wrongCount = 0;
+            state.streak = 0;
+            state.maxStreak = 0;
+            state.roundMistakes = [];
+            state.answeredCurrent = false;
+            state.lastSelectedId = null;
+
+            document.getElementById('screen-menu').classList.add('hidden');
+            document.getElementById('screen-results').classList.add('hidden');
+            document.getElementById('screen-quiz').classList.remove('hidden');
+            document.getElementById('btn-home').classList.remove('hidden');
+
+            renderQuestion(false);
+        }
+
+        function startMistakePractice() {
+            if (state.sessionMistakePool.length === 0) return;
+            startQuiz(state.sessionMistakePool);
+        }
+
+        function retryRoundMistakes() {
+            if (state.roundMistakes.length === 0) return;
+            const missedList = state.roundMistakes.map(m => m.pokemon);
+            startQuiz(missedList);
+        }
+
+        function returnToMenu() {
+            updateMenuMistakeButton();
+            renderCountPills();
+            document.getElementById('screen-quiz').classList.add('hidden');
+            document.getElementById('screen-results').classList.add('hidden');
+            document.getElementById('screen-menu').classList.remove('hidden');
+            document.getElementById('btn-home').classList.add('hidden');
+        }
+
+        function buildFourOptions(targetPokemon) {
+            const sameGenPool = getPoolForGen(getGenByDexId(targetPokemon.id).id).filter(p => p.id !== targetPokemon.id);
+            const globalPool = Array.from(state.rosterMap.values()).filter(p => p.id !== targetPokemon.id);
+
+            const sourcePool = sameGenPool.length >= 3 ? sameGenPool : globalPool;
+            const distractors = shuffleArray(sourcePool).slice(0, 3);
+
+            return shuffleArray([targetPokemon, ...distractors]);
+        }
+
+        function preloadNextImage() {
+            const nextIdx = state.currentIndex + 1;
+            if (nextIdx < state.questions.length) {
+                const img = new Image();
+                img.src = getArtworkUrl(state.questions[nextIdx].id);
+            }
+        }
+
+        function renderQuestion(preserveCurrentState = false) {
+            const t = I18N[state.lang];
+            const target = state.questions[state.currentIndex];
+            const total = state.questions.length;
+            const genObj = getGenByDexId(target.id);
+
+            // Header progress & stats
+            document.getElementById('quiz-progress-text').textContent = `${state.currentIndex + 1} / ${total}`;
+            document.getElementById('quiz-gen-tag').textContent = state.lang === 'cz' ? genObj.czShort : genObj.enShort;
+            document.getElementById('quiz-score').textContent = state.score;
+            document.getElementById('quiz-wrong').textContent = state.wrongCount;
+            document.getElementById('quiz-streak').textContent = state.streak;
+
+            const pct = (state.currentIndex / total) * 100;
+            document.getElementById('quiz-progress-bar').style.width = `${Math.max(3, pct)}%`;
+
+            if (!preserveCurrentState) {
+                state.answeredCurrent = false;
+                state.lastSelectedId = null;
+                state.currentOptions = buildFourOptions(target);
+                ensurePokemonDetails(target);
+                preloadNextImage();
+            }
+
+            // Stage badges & artwork setup
+            const dexBadge = document.getElementById('stage-dex-badge');
+            const modePill = document.getElementById('stage-mode-pill');
+            const imgEl = document.getElementById('pokemon-image');
+            const loaderEl = document.getElementById('artwork-loader');
+
+            if (!state.answeredCurrent) {
+                dexBadge.textContent = '#????';
+                modePill.textContent = state.visualMode === 'silhouette' ? t.stageSilPrompt : t.stageNormPrompt;
+                modePill.className = 'px-2.5 py-1 rounded-lg bg-slate-950/75 border border-white/10 text-[11px] font-bold uppercase tracking-wider text-sky-300';
+            } else {
+                dexBadge.textContent = formatDexNumber(target.id);
+                modePill.textContent = t.stageRevealed;
+                modePill.className = 'px-2.5 py-1 rounded-lg bg-emerald-950/85 border border-emerald-500/40 text-[11px] font-bold uppercase tracking-wider text-emerald-300';
+            }
+
+            // Configure artwork image & silhouette class
+            if (!preserveCurrentState) {
+                loaderEl.classList.remove('hidden');
+                imgEl.style.opacity = '0.25';
+                imgEl.dataset.fallbackStage = '0';
+
+                imgEl.onload = () => {
+                    loaderEl.classList.add('hidden');
+                    imgEl.style.opacity = '1';
+                };
+
+                imgEl.onerror = () => {
+                    if (imgEl.dataset.fallbackStage === '0') {
+                        imgEl.dataset.fallbackStage = '1';
+                        imgEl.src = getSpriteFallbackUrl(target.id);
+                    } else {
+                        loaderEl.classList.add('hidden');
+                        imgEl.style.opacity = '1';
+                        imgEl.src = getOfflineSvgPlaceholder(target.name);
+                    }
+                };
+
+                imgEl.src = getArtworkUrl(target.id);
+            }
+
+            if (state.visualMode === 'silhouette') {
+                imgEl.className = state.answeredCurrent
+                    ? 'pokemon-artwork w-44 h-44 sm:w-52 sm:h-52 object-contain silhouette-revealed'
+                    : 'pokemon-artwork w-44 h-44 sm:w-52 sm:h-52 object-contain silhouette-active';
+            } else {
+                imgEl.className = 'pokemon-artwork w-44 h-44 sm:w-52 sm:h-52 object-contain normal-artwork';
+            }
+
+            // Render 4 shuffled options
+            const optionsContainer = document.getElementById('options-container');
+            optionsContainer.innerHTML = '';
+
+            state.currentOptions.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.id = `option-btn-${idx}`;
+                btn.onclick = () => handleAnswer(opt.id);
+                btn.className = 'option-btn group relative p-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border-2 border-slate-800 hover:border-sky-500/70 transition-all duration-150 flex items-center justify-between text-left cursor-pointer active:scale-[0.99]';
+
+                btn.innerHTML = `
+                    <div class="flex items-center gap-3.5 min-w-0">
+                        <span class="w-7 h-7 rounded-lg bg-slate-800 group-hover:bg-slate-700 border border-slate-700 text-slate-400 font-mono text-xs font-bold flex items-center justify-center shrink-0">
+                            ${idx + 1}
+                        </span>
+                        <span class="font-extrabold text-base sm:text-lg text-white truncate">
+                            ${opt.name}
+                        </span>
+                    </div>
+                    <span class="status-indicator text-lg font-bold shrink-0 ml-2"></span>
+                `;
+                optionsContainer.appendChild(btn);
+            });
+
+            if (preserveCurrentState && state.answeredCurrent) {
+                applyAnswerVisualState(state.lastSelectedId);
+            } else {
+                document.getElementById('feedback-box').classList.add('hidden');
+            }
+        }
+
+        /**
+         * 10. ANSWER EVALUATION, REVEAL & MEMORY CLUE DISPLAY
+         */
+        async function handleAnswer(selectedId) {
+            if (state.answeredCurrent) return;
+            state.answeredCurrent = true;
+            state.lastSelectedId = selectedId;
+
+            const target = state.questions[state.currentIndex];
+            const isCorrect = selectedId === target.id;
+            const chosenObj = state.currentOptions.find(o => o.id === selectedId) || { name: '???' };
+
+            if (isCorrect) {
+                state.score++;
+                state.streak++;
+                if (state.streak > state.maxStreak) state.maxStreak = state.streak;
+
+                // Remove from sessionMistakePool if successfully identified
+                state.sessionMistakePool = state.sessionMistakePool.filter(p => p.id !== target.id);
+            } else {
+                state.wrongCount++;
+                state.streak = 0;
+                state.roundMistakes.push({
+                    pokemon: target,
+                    userGuessName: chosenObj.name
+                });
+
+                if (!state.sessionMistakePool.some(p => p.id === target.id)) {
+                    state.sessionMistakePool.push(target);
+                }
+            }
+
+            document.getElementById('quiz-score').textContent = state.score;
+            document.getElementById('quiz-wrong').textContent = state.wrongCount;
+            document.getElementById('quiz-streak').textContent = state.streak;
+
+            // Ensure species details are ready if fetched dynamically
+            if (!target.curated && !target.detailsLoaded) {
+                await ensurePokemonDetails(target);
+            }
+
+            applyAnswerVisualState(selectedId);
+        }
+
+        function applyAnswerVisualState(selectedId) {
+            const t = I18N[state.lang];
+            const target = state.questions[state.currentIndex];
+            const isCorrect = selectedId === target.id;
+            const genObj = getGenByDexId(target.id);
+
+            // Reveal Dex number & full-color artwork
+            document.getElementById('stage-dex-badge').textContent = formatDexNumber(target.id);
+            const modePill = document.getElementById('stage-mode-pill');
+            modePill.textContent = t.stageRevealed;
+            modePill.className = 'px-2.5 py-1 rounded-lg bg-emerald-950/85 border border-emerald-500/40 text-[11px] font-bold uppercase tracking-wider text-emerald-300';
+
+            const imgEl = document.getElementById('pokemon-image');
+            if (state.visualMode === 'silhouette') {
+                imgEl.className = 'pokemon-artwork w-44 h-44 sm:w-52 sm:h-52 object-contain silhouette-revealed';
+            }
+
+            // Style option buttons
+            state.currentOptions.forEach((opt, idx) => {
+                const btn = document.getElementById(`option-btn-${idx}`);
+                btn.disabled = true;
+                btn.classList.remove('hover:bg-slate-800', 'hover:border-sky-500/70', 'cursor-pointer');
+
+                const indicator = btn.querySelector('.status-indicator');
+
+                if (opt.id === target.id) {
+                    btn.classList.remove('border-slate-800', 'bg-slate-900/90');
+                    btn.classList.add('border-emerald-500', 'bg-emerald-950/50');
+                    indicator.textContent = '✓';
+                    indicator.classList.add('text-emerald-400');
+                } else if (opt.id === selectedId && !isCorrect) {
+                    btn.classList.remove('border-slate-800', 'bg-slate-900/90');
+                    btn.classList.add('border-rose-500', 'bg-rose-950/50');
+                    indicator.textContent = '✕';
+                    indicator.classList.add('text-rose-400');
+                } else {
+                    btn.classList.add('opacity-45');
+                }
+            });
+
+            // Populate Feedback & Memory Clue Card
+            const feedbackBox = document.getElementById('feedback-box');
+            const feedbackIcon = document.getElementById('feedback-icon');
+            const feedbackTitle = document.getElementById('feedback-title');
+            const feedbackDexRegion = document.getElementById('feedback-dex-region');
+            const feedbackCorrectAns = document.getElementById('feedback-correct-answer');
+            const feedbackTypes = document.getElementById('feedback-types');
+            const feedbackClue = document.getElementById('feedback-clue');
+            const btnNext = document.getElementById('btn-next');
+
+            feedbackBox.classList.remove('hidden', 'bg-emerald-950/40', 'border-emerald-500/40', 'bg-rose-950/40', 'border-rose-500/40');
+
+            const regionLabel = state.lang === 'cz' ? genObj.czFull : genObj.enFull;
+            feedbackDexRegion.textContent = `${formatDexNumber(target.id)} • ${regionLabel}`;
+
+            const typesHTML = renderTypeBadgesHTML(target.types, state.lang);
+            if (typesHTML) {
+                feedbackTypes.classList.remove('hidden');
+                feedbackTypes.innerHTML = typesHTML;
+            } else {
+                feedbackTypes.classList.add('hidden');
+            }
+
+            feedbackClue.textContent = getPokemonClue(target, state.lang);
+
+            if (isCorrect) {
+                feedbackBox.classList.add('bg-emerald-950/40', 'border-emerald-500/40');
+                feedbackIcon.className = 'w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+                feedbackIcon.textContent = '✓';
+                feedbackTitle.className = 'font-extrabold text-base sm:text-lg text-emerald-400';
+                feedbackTitle.textContent = state.streak >= 3 ? t.correctStreakTitle(state.streak) : t.correctTitle;
+                feedbackCorrectAns.classList.add('hidden');
+            } else {
+                feedbackBox.classList.add('bg-rose-950/40', 'border-rose-500/40');
+                feedbackIcon.className = 'w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30';
+                feedbackIcon.textContent = '✕';
+                feedbackTitle.className = 'font-extrabold text-base sm:text-lg text-rose-400';
+                feedbackTitle.textContent = t.wrongTitle;
+                feedbackCorrectAns.classList.remove('hidden');
+                feedbackCorrectAns.innerHTML = t.wrongCorrectIs(target.name);
+            }
+
+            const isLast = state.currentIndex === state.questions.length - 1;
+            btnNext.innerHTML = isLast
+                ? `<span>${t.showResultsBtn}</span><span>🏆</span>`
+                : `<span>${t.nextQuestionBtn}</span><span>➔</span>`;
+        }
+
+        function nextQuestion() {
+            if (!state.answeredCurrent) return;
+            if (state.currentIndex < state.questions.length - 1) {
+                state.currentIndex++;
+                renderQuestion(false);
+            } else {
+                showResults();
+            }
+        }
+
+        /**
+         * 11. RESULTS SCREEN
+         */
+        function showResults() {
+            document.getElementById('screen-quiz').classList.add('hidden');
+            document.getElementById('screen-results').classList.remove('hidden');
+            renderResultsContent();
+        }
+
+        function renderResultsContent() {
+            const t = I18N[state.lang];
+            const total = state.questions.length;
+            const percent = Math.round((state.score / total) * 100);
+
+            document.getElementById('result-percent').textContent = `${percent}%`;
+            document.getElementById('result-correct').textContent = `${state.score}/${total}`;
+            document.getElementById('result-max-streak').textContent = state.maxStreak;
+
+            const trophy = document.getElementById('result-trophy');
+            const subtitle = document.getElementById('result-subtitle');
+
+            if (percent === 100) {
+                trophy.textContent = '👑';
+                subtitle.textContent = t.sub100;
+            } else if (percent >= 80) {
+                trophy.textContent = '🏆';
+                subtitle.textContent = t.sub80;
+            } else if (percent >= 50) {
+                trophy.textContent = '⭐';
+                subtitle.textContent = t.sub50;
+            } else {
+                trophy.textContent = '📘';
+                subtitle.textContent = t.subLow;
+            }
+
+            const btnRetryMistakes = document.getElementById('btn-retry-mistakes');
+            const mistakesSection = document.getElementById('mistakes-section');
+            const mistakesList = document.getElementById('mistakes-list');
+
+            if (state.roundMistakes.length > 0) {
+                btnRetryMistakes.classList.remove('hidden');
+                btnRetryMistakes.innerHTML = t.btnRetryMistakes(state.roundMistakes.length);
+                mistakesSection.classList.remove('hidden');
+
+                mistakesList.innerHTML = state.roundMistakes.map(m => {
+                    const p = m.pokemon;
+                    const genObj = getGenByDexId(p.id);
+                    const regionLabel = state.lang === 'cz' ? genObj.czFull : genObj.enFull;
+                    return `
+                        <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-start gap-3.5">
+                            <img src="${getArtworkUrl(p.id)}"
+                                 onerror="this.onerror=null; this.src='${getSpriteFallbackUrl(p.id)}';"
+                                 alt="${p.name}"
+                                 class="w-16 h-16 object-contain bg-slate-950/70 rounded-xl p-1.5 border border-white/5 shrink-0" />
+                            <div class="flex-grow min-w-0">
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                    <div class="font-extrabold text-sm sm:text-base text-white">
+                                        <span class="font-mono text-xs text-slate-400 mr-1">${formatDexNumber(p.id)}</span>
+                                        ${p.name}
+                                        <span class="text-xs font-medium text-slate-400 ml-1">(${regionLabel})</span>
+                                    </div>
+                                    <div class="text-xs font-mono">
+                                        <span class="text-rose-400 line-through mr-2">${t.yourAnsLabel} ${m.userGuessName}</span>
+                                        <span class="text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/30">
+                                            ${t.rightAnsLabel} ${p.name}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap gap-1.5 mb-2">
+                                    ${renderTypeBadgesHTML(p.types, state.lang)}
+                                </div>
+                                <p class="text-xs sm:text-sm text-slate-300 bg-slate-950/60 p-2.5 rounded-xl border border-white/5">
+                                    💡 ${getPokemonClue(p, state.lang)}
+                                </p>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                btnRetryMistakes.classList.add('hidden');
+                mistakesSection.classList.add('hidden');
+            }
+        }
+
+        /**
+         * 12. KEYBOARD SHORTCUTS (1–4 FOR ANSWERS, ENTER/SPACE FOR NEXT)
+         */
+        document.addEventListener('keydown', (e) => {
+            const quizVisible = !document.getElementById('screen-quiz').classList.contains('hidden');
+            if (!quizVisible) return;
+
+            if (!state.answeredCurrent) {
+                if (['1', '2', '3', '4'].includes(e.key)) {
+                    const idx = parseInt(e.key, 10) - 1;
+                    if (state.currentOptions[idx]) {
+                        handleAnswer(state.currentOptions[idx].id);
+                    }
+                }
+            } else {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    nextQuestion();
+                }
+            }
+        });
+
+        // Boot application in English by default & load full 1,025 roster asynchronously
+        setLanguage('en');
+        loadFullRosterInBackground();
+    </script>
+</body>
+</html>
