@@ -1,0 +1,1646 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pokémon Scarlet & Violet – Interactive Type Chart</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Vlastní styly pro sticky hlavičky a zvýraznění řádků/sloupců */
+    .matrix-container {
+      max-height: 75vh;
+      overflow: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #64748b transparent;
+    }
+
+    .matrix-container::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    .matrix-container::-webkit-scrollbar-thumb {
+      background-color: #64748b;
+      border-radius: 9999px;
+    }
+
+    th.sticky-col, td.sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 20;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    thead th.sticky-corner {
+      position: sticky;
+      top: 0;
+      left: 0;
+      z-index: 30;
+    }
+
+    /* Jemné zvýraznění aktivního řádku a sloupce při najetí (hover kříž) */
+    .highlight-row {
+      background-color: rgba(99, 102, 241, 0.14) !important;
+    }
+    .dark .highlight-row {
+      background-color: rgba(129, 140, 248, 0.16) !important;
+    }
+
+    .highlight-col {
+      background-color: rgba(99, 102, 241, 0.14) !important;
+    }
+    .dark .highlight-col {
+      background-color: rgba(129, 140, 248, 0.16) !important;
+    }
+
+    .highlight-header {
+      transform: scale(1.05);
+      box-shadow: 0 0 0 2px #6366f1;
+      z-index: 25 !important;
+    }
+
+    .cell-active {
+      outline: 3px solid #6366f1;
+      outline-offset: -3px;
+      z-index: 18;
+      transform: scale(1.08);
+    }
+
+    /* Animace rozklikatelná bublinka (Popover) */
+    @keyframes popIn {
+      0% {
+        opacity: 0;
+        transform: scale(0.92) translateY(6px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    .popover-animate {
+      animation: popIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            scarlet: '#E11D48',
+            violet: '#7C3AED',
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 min-h-screen flex flex-col">
+
+  <!-- Horní lišta ve stylu Scarlet & Violet Pokédexu -->
+  <header class="bg-gradient-to-r from-rose-600 via-purple-700 to-indigo-700 text-white shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-3">
+      <div class="flex items-center gap-3 self-start md:self-auto">
+        <div class="w-10 h-10 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center shadow-inner border border-white/25 shrink-0">
+          <!-- Pokéball SVG ikona -->
+          <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M2 12h7m6 0h7" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </div>
+        <div>
+          <h1 id="ui-title" class="text-lg sm:text-xl font-extrabold tracking-tight leading-tight">
+            Pokémon Scarlet & Violet – Tabulka typů
+          </h1>
+          <p id="ui-subtitle" class="text-xs sm:text-sm text-rose-100/90">
+            Generace IX • Klikni na libovolnou kombinaci pro otevření logické nápovědy
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 self-end md:self-auto">
+        <!-- Přepínač režimu: Matice vs. Kalkulačka obránce -->
+        <div class="bg-black/25 p-1 rounded-xl flex text-xs font-semibold">
+          <button id="btn-mode-matrix" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow transition">
+            18×18 Tabulka
+          </button>
+          <button id="btn-mode-calc" class="px-3 py-1.5 rounded-lg text-white/85 hover:text-white transition">
+            Obránce (1–2 typy)
+          </button>
+        </div>
+
+        <!-- Přepínač jazyků CZ / EN -->
+        <div class="bg-black/25 p-1 rounded-xl flex text-xs font-extrabold border border-white/15" role="group" aria-label="Language switch">
+          <button id="lang-cz" class="px-2.5 py-1.5 rounded-lg bg-white text-slate-900 shadow transition">
+            CZ
+          </button>
+          <button id="lang-en" class="px-2.5 py-1.5 rounded-lg text-white/85 hover:text-white transition">
+            EN
+          </button>
+        </div>
+
+        <!-- Přepínač tmavého/světlého režimu -->
+        <button id="theme-toggle" title="Přepnout tmavý/světlý režim" class="p-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 transition">
+          <svg id="icon-sun" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <svg id="icon-moon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hlavní obsah -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 space-y-4">
+
+    <!-- Horní lišta s legendou a filtry -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+        <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 font-bold shrink-0">💡</span>
+        <span id="ui-hint-banner">Klepni na libovolnou buňku v tabulce nebo výsledek v kalkulačce pro otevření bublinky s logickým vysvětlením.</span>
+      </div>
+
+      <!-- Rychlý filtr hodnoty -->
+      <div id="filter-bar" class="flex flex-wrap items-center gap-1.5 text-xs shrink-0">
+        <button data-filter="all" id="filter-all" class="filter-btn ring-2 ring-indigo-500 px-2.5 py-1.5 rounded-lg font-semibold bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900 transition">
+          Vše
+        </button>
+        <button data-filter="2" id="filter-2" class="filter-btn px-2.5 py-1.5 rounded-lg font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 transition">
+          2× Super
+        </button>
+        <button data-filter="0.5" id="filter-05" class="filter-btn px-2.5 py-1.5 rounded-lg font-semibold bg-rose-100 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300 border border-rose-300 dark:border-rose-800 transition">
+          ½× Málo
+        </button>
+        <button data-filter="0" id="filter-0" class="filter-btn px-2.5 py-1.5 rounded-lg font-semibold bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-300 border border-slate-400 dark:border-slate-600 transition">
+          0× Imunní
+        </button>
+      </div>
+    </section>
+
+    <!-- REŽIM 1: Interaktivní matice 18x18 -->
+    <section id="view-matrix" class="bg-white dark:bg-slate-900 rounded-2xl shadow-md border border-slate-200 dark:border-slate-800 overflow-hidden">
+      <!-- Ovládací lišta nad tabulkou -->
+      <div class="px-4 py-2.5 bg-slate-100/80 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+        <div class="flex items-center gap-2">
+          <span id="ui-axis-rows" class="font-bold text-rose-600 dark:text-rose-400">ŘÁDKY = Útočící typ ⚔️</span>
+          <span>•</span>
+          <span id="ui-axis-cols" class="font-bold text-indigo-600 dark:text-indigo-400">SLOUPCE = Bránící se typ 🛡️</span>
+        </div>
+        <button id="reset-focus" class="text-indigo-600 dark:text-indigo-400 hover:underline font-semibold">
+          Zrušit zvýraznění
+        </button>
+      </div>
+
+      <!-- Kontejner tabulky -->
+      <div class="matrix-container relative">
+        <table id="type-matrix" class="w-full border-collapse text-center select-none">
+          <!-- Generováno přes JS -->
+        </table>
+      </div>
+    </section>
+
+    <!-- REŽIM 2: Kalkulačka bránícího se Pokémona (1 nebo 2 typy + Terastalizace) -->
+    <section id="view-calc" class="hidden space-y-4">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-md border border-slate-200 dark:border-slate-800 p-4 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 id="ui-calc-title" class="text-lg font-bold">Kalkulačka obránce (1 nebo 2 typy)</h2>
+            <p id="ui-calc-desc" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Vyber 1. a volitelně 2. typ bránícího se Pokémona (nebo jeho Tera typ) a klepni na libovolný útok pro otevření bublinky s vysvětlením.
+            </p>
+          </div>
+          <button id="calc-clear" class="self-start sm:self-auto px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">
+            Vymazat výběr
+          </button>
+        </div>
+
+        <!-- Výběr typů obránce -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+          <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+            <div id="ui-calc-t1-label" class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">1. Primární typ obránce</div>
+            <div id="calc-type1-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-1.5"></div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+            <div class="flex items-center justify-between mb-2">
+              <span id="ui-calc-t2-label" class="text-xs font-bold uppercase tracking-wider text-slate-500">2. Sekundární typ (volitelný)</span>
+              <span id="calc-type2-status" class="text-xs text-slate-400">Žádný (čistý typ / Tera)</span>
+            </div>
+            <div id="calc-type2-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Výsledky pro zvolého obránce -->
+        <div id="calc-results" class="space-y-4">
+          <!-- Generováno přes JS -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Pozadí pro mobilní zobrazení popoveru -->
+  <div id="popover-backdrop" class="fixed inset-0 bg-slate-950/40 backdrop-blur-[1px] z-40 hidden sm:hidden"></div>
+
+  <!-- ROZKLIKATELNÁ BUBLINKA (POPOVER) -->
+  <div id="click-popover"
+       role="dialog"
+       aria-modal="true"
+       class="fixed z-50 hidden w-[calc(100vw-2rem)] sm:w-96 max-w-md bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-2xl shadow-2xl border-2 border-indigo-500/70 dark:border-indigo-400/50 overflow-hidden">
+    <!-- Horní barevný proužek ve stylu Scarlet & Violet -->
+    <div class="h-1.5 w-full bg-gradient-to-r from-rose-500 via-purple-600 to-indigo-500"></div>
+
+    <div class="p-4 space-y-3">
+      <!-- Hlavička bublinky s křížkem -->
+      <div class="flex items-start justify-between gap-2">
+        <div id="pop-header" class="flex flex-wrap items-center gap-1.5"></div>
+        <button id="pop-close"
+                aria-label="Zavřít"
+                class="p-1.5 -mr-1 -mt-1 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Násobitel a slovní hodnocení -->
+      <div class="flex items-center gap-2">
+        <span id="pop-mult-badge" class="px-3 py-1 rounded-xl text-sm font-extrabold shadow-sm"></span>
+        <span id="pop-mult-label" class="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200"></span>
+      </div>
+
+      <!-- Logická mnemotechnická nápověda -->
+      <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80">
+        <div class="flex items-start gap-2">
+          <span class="text-base leading-none mt-0.5">💡</span>
+          <div id="pop-mnemonic" class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed"></div>
+        </div>
+      </div>
+
+      <!-- Akční lišta v bublince: Prohození Útočník <-> Obránce -->
+      <div id="pop-footer" class="pt-1 flex items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-800">
+        <button id="pop-swap-btn"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:hover:bg-indigo-900/80 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+          </svg>
+          <span id="pop-swap-label">Prohodit: Útočník ↔ Obránce</span>
+        </button>
+        <span id="pop-esc-hint" class="text-[11px] text-slate-400">Esc</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Patička -->
+  <footer id="ui-footer" class="max-w-7xl w-full mx-auto px-4 py-4 text-center text-xs text-slate-400 dark:text-slate-500">
+    Kompletní přehled všech 18 typů platný pro Pokémon Scarlet & Violet (Generace IX).
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. PŘEKLADY ROZHRANÍ (CZ / EN)
+    // =========================================================================
+    let currentLang = 'cz';
+
+    const I18N = {
+      cz: {
+        title: 'Pokémon Scarlet & Violet – Tabulka typů',
+        subtitle: 'Generace IX • Klikni na libovolnou kombinaci pro otevření logické nápovědy',
+        modeMatrix: '18×18 Tabulka',
+        modeCalc: 'Obránce (1–2 typy)',
+        hintBanner: 'Klepni na libovolnou buňku v tabulce nebo výsledek v kalkulačce pro otevření bublinky s logickým vysvětlením.',
+        filterAll: 'Vše',
+        filter2: '2× Super',
+        filter05: '½× Málo',
+        filter0: '0× Imunní',
+        axisRows: 'ŘÁDKY = Útočící typ ⚔️',
+        axisCols: 'SLOUPCE = Bránící se typ 🛡️',
+        cornerDef: 'Obránce ➔',
+        cornerAtk: 'Útočník ⬇',
+        resetFocus: 'Zrušit zvýraznění',
+        calcTitle: 'Kalkulačka obránce (1 nebo 2 typy)',
+        calcDesc: 'Vyber 1. a volitelně 2. typ bránícího se Pokémona (nebo jeho Tera typ) a klepni na libovolný útok pro otevření bublinky s vysvětlením.',
+        calcClear: 'Vymazat výběr',
+        calcT1Label: '1. Primární typ obránce',
+        calcT2Label: '2. Sekundární typ (volitelný)',
+        calcT2None: 'Žádný (čistý typ / Tera)',
+        calcT2Selected: (name) => `Vybrán: <strong class="text-indigo-600 dark:text-indigo-400">${name}</strong> (klepni znovu pro zrušení)`,
+        calcDefenderPrefix: 'Bránící se Pokémon:',
+        sec4: 'Extrémní slabina (4× poškození)',
+        sec2: 'Slabina (2× poškození)',
+        sec05: 'Odolnost (½× poškození)',
+        sec025: 'Dvojitá odolnost (¼× poškození)',
+        sec0: 'Imunita (0× – bez poškození)',
+        sec1: 'Normální zásah (1× poškození)',
+        label4: 'Extrémně efektivní (4×)',
+        label2: 'Super efektivní (2×)',
+        label05: 'Málo efektivní (½×)',
+        label025: 'Minimálně efektivní (¼×)',
+        label0: 'Žádný efekt / Imunní (0×)',
+        label1: 'Normální efektivita (1×)',
+        swapBtn: 'Prohodit: Útočník ↔ Obránce',
+        againstPrefix: 'Proti',
+        neutralText: (atkName, defName) => `Neutrální střet: ${atkName} útok zasáhne ${defName} cíl běžnou silou (1×), bez zvláštní přírodní výhody či nevýhody.`,
+        footer: 'Kompletní přehled všech 18 typů platný pro Pokémon Scarlet & Violet (Generace IX).'
+      },
+      en: {
+        title: 'Pokémon Scarlet & Violet – Type Chart',
+        subtitle: 'Generation IX • Click any matchup to open a logical memory tip',
+        modeMatrix: '18×18 Chart',
+        modeCalc: 'Defender (1–2 Types)',
+        hintBanner: 'Click any cell in the chart or attack badge in the calculator to open a popover with a logical mnemonic.',
+        filterAll: 'All',
+        filter2: '2× Super',
+        filter05: '½× Not Very',
+        filter0: '0× Immune',
+        axisRows: 'ROWS = Attacking Type ⚔️',
+        axisCols: 'COLUMNS = Defending Type 🛡️',
+        cornerDef: 'Defender ➔',
+        cornerAtk: 'Attacker ⬇',
+        resetFocus: 'Clear highlight',
+        calcTitle: 'Defender Calculator (1 or 2 Types)',
+        calcDesc: 'Select a primary and optional secondary defending type (or a single Tera type), then click any attacking type for a combined explanation.',
+        calcClear: 'Reset selection',
+        calcT1Label: '1. Primary Defending Type',
+        calcT2Label: '2. Secondary Type (Optional)',
+        calcT2None: 'None (Pure type / Tera)',
+        calcT2Selected: (name) => `Selected: <strong class="text-indigo-600 dark:text-indigo-400">${name}</strong> (click again to clear)`,
+        calcDefenderPrefix: 'Defending Pokémon:',
+        sec4: 'Double Weakness (4× Damage)',
+        sec2: 'Weakness (2× Damage)',
+        sec05: 'Resistance (½× Damage)',
+        sec025: 'Double Resistance (¼× Damage)',
+        sec0: 'Immunity (0× – No Effect)',
+        sec1: 'Neutral Damage (1× Damage)',
+        label4: 'Super Effective (4×)',
+        label2: 'Super Effective (2×)',
+        label05: 'Not Very Effective (½×)',
+        label025: 'Not Very Effective (¼×)',
+        label0: 'No Effect / Immune (0×)',
+        label1: 'Normal Effectiveness (1×)',
+        swapBtn: 'Swap: Attacker ↔ Defender',
+        againstPrefix: 'Against',
+        neutralText: (atkName, defName) => `Neutral matchup: ${atkName} moves hit ${defName} targets for standard damage (1×) with no natural advantage or disadvantage.`,
+        footer: 'Complete 18-type effectiveness reference for Pokémon Scarlet & Violet (Generation IX).'
+      }
+    };
+
+    // =========================================================================
+    // 2. DEFINICE VŠECH 18 TYPŮ (CZ + EN názvy, barvy, ikony)
+    // =========================================================================
+    const TYPES = [
+      { id: 'normal',   cz: 'Normální',   en: 'Normal',   color: '#9FA19F', text: '#ffffff', icon: '⚪' },
+      { id: 'fire',     cz: 'Ohnivý',     en: 'Fire',     color: '#E62829', text: '#ffffff', icon: '🔥' },
+      { id: 'water',    cz: 'Vodní',      en: 'Water',    color: '#2980EF', text: '#ffffff', icon: '💧' },
+      { id: 'electric', cz: 'Elektrický', en: 'Electric', color: '#FAC000', text: '#1e293b', icon: '⚡' },
+      { id: 'grass',    cz: 'Travní',     en: 'Grass',    color: '#3FA129', text: '#ffffff', icon: '🌿' },
+      { id: 'ice',      cz: 'Ledový',     en: 'Ice',      color: '#3DCEF3', text: '#0f172a', icon: '❄️' },
+      { id: 'fighting', cz: 'Bojový',     en: 'Fighting', color: '#FF8000', text: '#ffffff', icon: '🥊' },
+      { id: 'poison',   cz: 'Jedovatý',   en: 'Poison',   color: '#9141CB', text: '#ffffff', icon: '☠️' },
+      { id: 'ground',   cz: 'Zemní',      en: 'Ground',   color: '#915121', text: '#ffffff', icon: '🏜️' },
+      { id: 'flying',   cz: 'Létající',   en: 'Flying',   color: '#81B9EF', text: '#0f172a', icon: '🪶' },
+      { id: 'psychic',  cz: 'Psychický',  en: 'Psychic',  color: '#EF4179', text: '#ffffff', icon: '🔮' },
+      { id: 'bug',      cz: 'Hmyzí',      en: 'Bug',      color: '#91A119', text: '#ffffff', icon: '🐛' },
+      { id: 'rock',     cz: 'Kamenný',    en: 'Rock',     color: '#AFA981', text: '#0f172a', icon: '🪨' },
+      { id: 'ghost',    cz: 'Duchovní',   en: 'Ghost',    color: '#704170', text: '#ffffff', icon: '👻' },
+      { id: 'dragon',   cz: 'Dračí',      en: 'Dragon',   color: '#5060E1', text: '#ffffff', icon: '🐉' },
+      { id: 'dark',     cz: 'Temný',      en: 'Dark',     color: '#624D4E', text: '#ffffff', icon: '🌙' },
+      { id: 'steel',    cz: 'Ocelový',    en: 'Steel',    color: '#60A1B8', text: '#0f172a', icon: '⚙️' },
+      { id: 'fairy',    cz: 'Vílí',       en: 'Fairy',    color: '#EF70EF', text: '#ffffff', icon: '✨' }
+    ];
+
+    // =========================================================================
+    // 3. MATICE EFEKTIVITY (Generace VI–IX / Scarlet & Violet)
+    // =========================================================================
+    const EFFECTIVENESS = {
+      'normal_rock': 0.5, 'normal_ghost': 0, 'normal_steel': 0.5,
+      'fire_fire': 0.5, 'fire_water': 0.5, 'fire_grass': 2, 'fire_ice': 2, 'fire_bug': 2, 'fire_rock': 0.5, 'fire_dragon': 0.5, 'fire_steel': 2,
+      'water_fire': 2, 'water_water': 0.5, 'water_grass': 0.5, 'water_ground': 2, 'water_rock': 2, 'water_dragon': 0.5,
+      'electric_water': 2, 'electric_electric': 0.5, 'electric_grass': 0.5, 'electric_ground': 0, 'electric_flying': 2, 'electric_dragon': 0.5,
+      'grass_fire': 0.5, 'grass_water': 2, 'grass_grass': 0.5, 'grass_poison': 0.5, 'grass_ground': 2, 'grass_flying': 0.5, 'grass_bug': 0.5, 'grass_rock': 2, 'grass_dragon': 0.5, 'grass_steel': 0.5,
+      'ice_fire': 0.5, 'ice_water': 0.5, 'ice_grass': 2, 'ice_ice': 0.5, 'ice_ground': 2, 'ice_flying': 2, 'ice_dragon': 2, 'ice_steel': 0.5,
+      'fighting_normal': 2, 'fighting_ice': 2, 'fighting_poison': 0.5, 'fighting_flying': 0.5, 'fighting_psychic': 0.5, 'fighting_bug': 0.5, 'fighting_rock': 2, 'fighting_ghost': 0, 'fighting_dark': 2, 'fighting_steel': 2, 'fighting_fairy': 0.5,
+      'poison_grass': 2, 'poison_poison': 0.5, 'poison_ground': 0.5, 'poison_rock': 0.5, 'poison_ghost': 0.5, 'poison_steel': 0, 'poison_fairy': 2,
+      'ground_fire': 2, 'ground_electric': 2, 'ground_grass': 0.5, 'ground_poison': 2, 'ground_flying': 0, 'ground_bug': 0.5, 'ground_rock': 2, 'ground_steel': 2,
+      'flying_electric': 0.5, 'flying_grass': 2, 'flying_fighting': 2, 'flying_bug': 2, 'flying_rock': 0.5, 'flying_steel': 0.5,
+      'psychic_fighting': 2, 'psychic_poison': 2, 'psychic_psychic': 0.5, 'psychic_dark': 0, 'psychic_steel': 0.5,
+      'bug_fire': 0.5, 'bug_grass': 2, 'bug_fighting': 0.5, 'bug_poison': 0.5, 'bug_flying': 0.5, 'bug_psychic': 2, 'bug_ghost': 0.5, 'bug_dark': 2, 'bug_steel': 0.5, 'bug_fairy': 0.5,
+      'rock_fire': 2, 'rock_ice': 2, 'rock_fighting': 0.5, 'rock_ground': 0.5, 'rock_flying': 2, 'rock_bug': 2, 'rock_steel': 0.5,
+      'ghost_normal': 0, 'ghost_psychic': 2, 'ghost_ghost': 2, 'ghost_dark': 0.5,
+      'dragon_dragon': 2, 'dragon_steel': 0.5, 'dragon_fairy': 0,
+      'dark_fighting': 0.5, 'dark_psychic': 2, 'dark_ghost': 2, 'dark_dark': 0.5, 'dark_fairy': 0.5,
+      'steel_fire': 0.5, 'steel_water': 0.5, 'steel_electric': 0.5, 'steel_ice': 2, 'steel_rock': 2, 'steel_steel': 0.5, 'steel_fairy': 2,
+      'fairy_fire': 0.5, 'fairy_fighting': 2, 'fairy_poison': 0.5, 'fairy_dragon': 2, 'fairy_dark': 2, 'fairy_steel': 0.5
+    };
+
+    // =========================================================================
+    // 4. LOGICKÉ MNEMOTECHNICKÉ NÁPOVĚDY (CZ + EN) PRO VŠECHNY NON-1× KOMBINACE
+    // =========================================================================
+    const MNEMONICS = {
+      // NORMAL
+      'normal_rock': {
+        cz: 'Běžný úder pěstí nebo tělem tvrdý kámen nepoškodí, spíš si ublížíš sám.',
+        en: 'Punching or tackling solid rock barely scratches it and hurts the attacker more.'
+      },
+      'normal_ghost': {
+        cz: 'Fyzický, obyčejný útok projde nehmotným duchem skrz naskrz bez účinku.',
+        en: 'Ordinary physical attacks pass straight through an intangible ghost with zero effect.'
+      },
+      'normal_steel': {
+        cz: 'Obyčejná síla narazí na tvrdý ocelový pancíř a odrazí se.',
+        en: 'Plain physical force bounces harmlessly off solid steel armor.'
+      },
+
+      // FIRE
+      'fire_fire': {
+        cz: 'Oheň ohni neublíží – plameny se jen spojí a posílí.',
+        en: 'Fire cannot burn fire—flames simply merge together.'
+      },
+      'fire_water': {
+        cz: 'Voda plameny okamžitě zchladí a uhasí.',
+        en: 'Water quickly cools and extinguishes flames.'
+      },
+      'fire_grass': {
+        cz: 'Suché listí, tráva a dřevo v ohni okamžitě vzplanou.',
+        en: 'Dry leaves, grass, and wood catch fire and burn rapidly.'
+      },
+      'fire_ice': {
+        cz: 'Žár plamenů rychle roztaví led na obyčejnou vodu.',
+        en: 'Intense heat rapidly melts ice into water.'
+      },
+      'fire_bug': {
+        cz: 'Hmyz se vysokému žáru a ohni nedokáže ubránit.',
+        en: 'Insects are fragile against heat and cannot survive fire.'
+      },
+      'fire_rock': {
+        cz: 'Kámen je nehořlavý a oheň ho nijak nepoškodí.',
+        en: 'Stone is non-flammable and unaffected by fire.'
+      },
+      'fire_dragon': {
+        cz: 'Draci sami chrlí oheň a jsou proti žáru přirozeně odolní.',
+        en: 'Dragons breathe fire themselves and naturally resist extreme heat.'
+      },
+      'fire_steel': {
+        cz: 'Vysoký žár ve výhni roztaví a změkčí i tu nejtvrdší ocel.',
+        en: 'Furnace-level heat melts and weakens even the hardest steel.'
+      },
+
+      // WATER
+      'water_fire': {
+        cz: 'Klasika: voda uhasí oheň.',
+        en: 'Classic matchup: water puts out fire.'
+      },
+      'water_water': {
+        cz: 'Vodní proud ve vodě ztratí svou sílu a splyne s okolím.',
+        en: 'Adding water to water simply blends in without causing extra harm.'
+      },
+      'water_grass': {
+        cz: 'Rostliny vodu pijí a využívají ji ke svému růstu.',
+        en: 'Plants absorb water and use it to grow stronger.'
+      },
+      'water_ground': {
+        cz: 'Voda rozmočí půdu v bláto a způsobí erozi země.',
+        en: 'Water turns dry soil into mud and washes away the ground via erosion.'
+      },
+      'water_rock': {
+        cz: 'Silný proud vody dokáže obrousit a rozdrtit i skálu.',
+        en: 'High-pressure water erodes and breaks down solid rock over time.'
+      },
+      'water_dragon': {
+        cz: 'Mýtičtí draci vládnou živlům a voda jim téměř neublíží.',
+        en: 'Mythical dragons command the elements and shrug off water attacks.'
+      },
+
+      // ELECTRIC
+      'electric_water': {
+        cz: 'Voda skvěle vede elektrický proud – blesk ve vodě zasáhne vše.',
+        en: 'Water conducts electricity effortlessly, shocking everything inside.'
+      },
+      'electric_electric': {
+        cz: 'Elektrický výboj jiného elektrického tvora spíše dobije, než zraní.',
+        en: 'An electric shock recharges an electric creature rather than hurting it.'
+      },
+      'electric_grass': {
+        cz: 'Dřevo a rostliny jsou špatné vodiče elektřiny a proud uzemní.',
+        en: 'Wood and plants are poor conductors of electricity and ground the current.'
+      },
+      'electric_ground': {
+        cz: 'Země uzemňuje elektřinu a bezpečně ji odvádí bez jakéhokoli účinku.',
+        en: 'Ground earths electricity, safely dispersing the charge with zero effect.'
+      },
+      'electric_flying': {
+        cz: 'Ptáci ve vzduchu nemají uzemnění a blesk na obloze je pro ně smrtelný.',
+        en: 'Birds in mid-air have nowhere to ground a lightning strike.'
+      },
+      'electric_dragon': {
+        cz: 'Prastará dračí kůže odolává živelným výbojům včetně elektřiny.',
+        en: 'Ancient dragon scales resist elemental bursts, including electricity.'
+      },
+
+      // GRASS
+      'grass_fire': {
+        cz: 'Rostliny v ohni okamžitě shoří dřív, než stihnou zaútočit.',
+        en: 'Plants burn up in fire before they can deal real damage.'
+      },
+      'grass_water': {
+        cz: 'Kořeny rostlin vysají veškerou vodu a připraví ji o sílu.',
+        en: 'Plant roots drink up all the water, draining its power.'
+      },
+      'grass_grass': {
+        cz: 'Rostlina rostlině neublíží, v přírodě rostou vedle sebe.',
+        en: 'Plants coexist peacefully in nature and barely harm each other.'
+      },
+      'grass_poison': {
+        cz: 'Jedovaté chemikálie a toxiny rostliny rychle zahubí.',
+        en: 'Herbicides and toxins quickly wither plants away.'
+      },
+      'grass_ground': {
+        cz: 'Kořeny rostlin prorůstají půdou, rozrušují ji a vysávají z ní živiny.',
+        en: 'Roots dig into the earth, breaking up soil and draining its nutrients.'
+      },
+      'grass_flying': {
+        cz: 'Ptáci hnízdí v korunách stromů, zobou semena a listí jim neublíží.',
+        en: 'Birds perch in treetops and eat seeds; leaves do not bother them.'
+      },
+      'grass_bug': {
+        cz: 'Hmyz se rostlinami živí a okusuje jejich listy.',
+        en: 'Bugs feed on plants and chew right through leaves.'
+      },
+      'grass_rock': {
+        cz: 'Kořeny stromů a liány dokážou prorůst spárami a roztrhat i pevnou skálu.',
+        en: 'Tree roots and vines wedge into cracks and split solid rock apart.'
+      },
+      'grass_dragon': {
+        cz: 'Draci jsou nadřazení přírodním živlům a rostliny jim neublíží.',
+        en: 'Dragons stand above basic nature elements and shrug off plant attacks.'
+      },
+      'grass_steel': {
+        cz: 'Listy ani trny nepoškrábou hladký ocelový pancíř.',
+        en: 'Leaves and thorns cannot scratch through smooth steel plating.'
+      },
+
+      // ICE
+      'ice_fire': {
+        cz: 'Oheň rozpustí led dřív, než stačí něco zmrazit.',
+        en: 'Fire melts ice before it has a chance to freeze anything.'
+      },
+      'ice_water': {
+        cz: 'Voda má velkou tepelnou kapacitu a led v ní postupně roztaje.',
+        en: 'Liquid water holds heat well and gradually melts ice away.'
+      },
+      'ice_grass': {
+        cz: 'Mráz spálí listy a zastaví růst každé rostliny.',
+        en: 'Frostbite freezes plant cells and kills foliage.'
+      },
+      'ice_ice': {
+        cz: 'Led ledu neublíží – mráz je jeho přirozeným prostředím.',
+        en: 'Ice cannot freeze ice—sub-zero cold is its natural habitat.'
+      },
+      'ice_ground': {
+        cz: 'Zmrzlá voda v půdě se rozpíná a trhá zmrzlou zem (mrazové zvětrávání).',
+        en: 'Water freezing inside soil expands and cracks the ground (frost weathering).'
+      },
+      'ice_flying': {
+        cz: 'Námraza na křídlech a ledový vítr znemožní ptákům létat.',
+        en: 'Ice buildup on wings and freezing winds ground flying creatures.'
+      },
+      'ice_dragon': {
+        cz: 'Draci jsou studenokrevní plazi – silný mráz je okamžitě ochromí.',
+        en: 'Dragons are cold-blooded reptiles—extreme frost slows them down.'
+      },
+      'ice_steel': {
+        cz: 'Ocel je příliš tvrdá na to, aby ji led rozbil; spíše se roztříští samotný led.',
+        en: 'Steel is far too hard for ice to break; the ice shatters instead.'
+      },
+
+      // FIGHTING
+      'fighting_normal': {
+        cz: 'Trénovaný bojovník snadno přepere běžného, netrénovaného soupeře.',
+        en: 'A trained martial artist easily overpowers an ordinary, untrained opponent.'
+      },
+      'fighting_ice': {
+        cz: 'Tvrdý úder pěstí nebo kop roztříští křehký led na kusy.',
+        en: 'A strong punch or kick shatters brittle ice into pieces.'
+      },
+      'fighting_poison': {
+        cz: 'Jed oslabuje svaly a v boji zblízka se bojovník snadno otráví.',
+        en: 'Venom weakens muscles, and close-quarters combat risks poisoning.'
+      },
+      'fighting_flying': {
+        cz: 'Bojovník stojící na zemi těžko zasáhne soupeře vysoko ve vzduchu.',
+        en: 'A ground-bound martial artist struggles to reach targets high in the air.'
+      },
+      'fighting_psychic': {
+        cz: 'Chytrá mysl předvídá každý pohyb svalů a přechytračí hrubou sílu.',
+        en: 'A sharp mind predicts every physical move and outsmarts brute force.'
+      },
+      'fighting_bug': {
+        cz: 'Hmyz je malý, mrštný a má tvrdý krunýř, který tlumí údery.',
+        en: 'Insects are tiny, nimble, and protected by shock-absorbing exoskeletons.'
+      },
+      'fighting_rock': {
+        cz: 'Mistr bojových umění dokáže soustředěným úderem rozbít kámen i cihly.',
+        en: 'Martial arts masters can karate-chop bricks and boulders in half.'
+      },
+      'fighting_ghost': {
+        cz: 'Pěsti ani kopy nehmotného ducha vůbec nezasáhnou.',
+        en: 'Punches and kicks pass right through an intangible ghost.'
+      },
+      'fighting_dark': {
+        cz: 'Hrdinný bojovník spravedlností poráží podlé triky temnoty.',
+        en: 'Heroic martial arts and justice triumph over dirty tricks and villainy.'
+      },
+      'fighting_steel': {
+        cz: 'Obrovská fyzická síla dokáže ohnout a promáčknout kovové brnění.',
+        en: 'Immense physical strength can dent and bend metal armor.'
+      },
+      'fighting_fairy': {
+        cz: 'Kouzla a vílí magie si s hrubou svalovou silou hravě poradí.',
+        en: 'Enchantments and fairy magic easily outmaneuver pure muscle.'
+      },
+
+      // POISON
+      'poison_grass': {
+        cz: 'Herbicidy a toxiny nechají rostliny okamžitě uvadnout.',
+        en: 'Toxins and weed-killers cause plants to wilt instantly.'
+      },
+      'poison_poison': {
+        cz: 'Jedovatý tvor má v těle protilátky a další jed na něj nepůsobí.',
+        en: 'Venomous creatures carry natural antibodies against more poison.'
+      },
+      'poison_ground': {
+        cz: 'Země a hlína dokážou jed pohltit a zneutralizovat.',
+        en: 'Soil and earth absorb and neutralize liquid toxins.'
+      },
+      'poison_rock': {
+        cz: 'Neživý kámen nemá krevní oběh, takže ho jed téměř nezasáhne.',
+        en: 'Inanimate rock has no bloodstream for poison to circulate through.'
+      },
+      'poison_ghost': {
+        cz: 'Duch nemá fyzické orgány, které by jed mohl poškodit.',
+        en: 'Ghosts have no living organs for toxins to affect.'
+      },
+      'poison_steel': {
+        cz: 'Kov nepodléhá otravě ani biologickým toxinům – jed po oceli jen steče.',
+        en: 'Metal cannot be poisoned; biological toxins simply slide off steel.'
+      },
+      'poison_fairy': {
+        cz: 'Znečištění a jedy ničí čistou přírodu a kouzelný svět víl.',
+        en: 'Pollution and toxins corrupt pure nature and the magical realm of fairies.'
+      },
+
+      // GROUND
+      'ground_fire': {
+        cz: 'Hromada hlíny nebo písku oheň spolehlivě udusí.',
+        en: 'Throwing dirt or sand over fire smothers the flames completely.'
+      },
+      'ground_electric': {
+        cz: 'Země uzemňuje elektřinu a bezpečně ji odvádí.',
+        en: 'Ground earths electricity, safely dispersing the charge.'
+      },
+      'ground_grass': {
+        cz: 'Rostliny drží půdu svými kořeny a nenechají se zasypat.',
+        en: 'Plants anchor the soil with their roots and resist shifting earth.'
+      },
+      'ground_poison': {
+        cz: 'Země pohltí a pohřbí jedovatý odpad.',
+        en: 'Earth buries and absorbs toxic waste safely underground.'
+      },
+      'ground_flying': {
+        cz: 'Zemětřesení ani otřesy půdy se nedotknou nikoho, kdo letí ve vzduchu.',
+        en: 'Earthquakes cannot touch anything flying high above the ground.'
+      },
+      'ground_bug': {
+        cz: 'Hmyz žije v půdě, hrabe v ní chodbičky a zemina mu neublíží.',
+        en: 'Bugs live underground, burrow through dirt, and are unbothered by soil.'
+      },
+      'ground_rock': {
+        cz: 'Zemětřesení a sesuvy půdy rozdrtí a pohřbí i velké balvany.',
+        en: 'Earthquakes and landslides crush and bury even massive boulders.'
+      },
+      'ground_steel': {
+        cz: 'Otřesy země rozvibrují a zničí ocelové konstrukce i základy.',
+        en: 'Seismic tremors buckle steel foundations and metal structures.'
+      },
+
+      // FLYING
+      'flying_electric': {
+        cz: 'Bouřkové mraky a blesky na obloze jsou pro létající tvory nebezpečné.',
+        en: 'Storm clouds and lightning bolts make the sky perilous for flyers.'
+      },
+      'flying_grass': {
+        cz: 'Ptáci ze vzduchu snadno sezobnou semena i listí rostlin.',
+        en: 'Birds swoop down to peck at seeds, fruits, and leaves.'
+      },
+      'flying_fighting': {
+        cz: 'Útok ze vzduchu má výškovou převahu nad bojovníkem na zemi.',
+        en: 'Aerial attacks hold the high-ground advantage over grounded fighters.'
+      },
+      'flying_bug': {
+        cz: 'Ptáci jsou přirozenými predátory hmyzu.',
+        en: 'Birds are the natural predators of insects.'
+      },
+      'flying_rock': {
+        cz: 'Křídla ani zobák pevnou skálu nepoškodí (náraz do skály bolí).',
+        en: 'Flying into a solid rock wall hurts the bird far more than the stone.'
+      },
+      'flying_steel': {
+        cz: 'Náraz do tvrdého ocelového plátu létajícímu tvorovi nepomůže.',
+        en: 'Pecking or diving at hard steel armor barely leaves a mark.'
+      },
+
+      // PSYCHIC
+      'psychic_fighting': {
+        cz: 'Rozum a telekineze vítězí nad hrubou svalovou silou („Mozek nad svaly“).',
+        en: 'Brains over brawn—mental power outsmarts pure physical strength.'
+      },
+      'psychic_poison': {
+        cz: 'Mysl dokáže ovládnout tělo, najít protilátku a překonat otravu.',
+        en: 'Scientific intellect creates antidotes and overcomes toxins.'
+      },
+      'psychic_psychic': {
+        cz: 'Dva telepati si navzájem čtou myšlenky a jejich útoky se vyruší.',
+        en: 'Two telepaths read each other’s minds, canceling out their mental attacks.'
+      },
+      'psychic_dark': {
+        cz: 'Strach ze tmy, podlé triky a zlé úmysly naruší soustředění mysli.',
+        en: 'Fear of the dark and deceitful minds completely disrupt psychic focus.'
+      },
+      'psychic_steel': {
+        cz: 'Kovový štít (jako alobalová čepička!) blokuje psychické vlny a telepatii.',
+        en: 'Metal shields (like a tinfoil hat!) block telepathic and psychic waves.'
+      },
+
+      // BUG
+      'bug_fire': {
+        cz: 'Hmyz v blízkosti ohně okamžitě zahyne.',
+        en: 'Bugs drawn to a flame get burned immediately.'
+      },
+      'bug_grass': {
+        cz: 'Hmyz požírá listy, stonky i kořeny rostlin.',
+        en: 'Insects devour leaves, stems, and plant crops.'
+      },
+      'bug_fighting': {
+        cz: 'Bojovník malého brouka snadno zašlápne nebo odežene.',
+        en: 'A martial artist easily swats or crushes small bugs.'
+      },
+      'bug_poison': {
+        cz: 'Insekticidy a jedy jsou přímo určeny k hubení hmyzu.',
+        en: 'Insecticides and toxins are specifically lethal to bugs.'
+      },
+      'bug_flying': {
+        cz: 'Ptáci loví hmyz jako svou hlavní potravu.',
+        en: 'Birds hunt bugs as their primary food source.'
+      },
+      'bug_psychic': {
+        cz: 'Hmyz a pavouci patří mezi nejčastější lidské fobie, které děsí mysl.',
+        en: 'Bugs and spiders are common phobias that terrify and rattle the mind.'
+      },
+      'bug_ghost': {
+        cz: 'Duchové se drobného hmyzu nijak nebojí.',
+        en: 'Ghosts are completely unfazed by tiny insects.'
+      },
+      'bug_dark': {
+        cz: 'Hmyz je aktivní v noci a ve tmě se skvěle orientuje (jako hrdina Kamen Rider!).',
+        en: 'Bugs thrive in the dark of night (and insect heroes like Kamen Rider fight evil!).'
+      },
+      'bug_steel': {
+        cz: 'Křehká kusadla hmyzu se o tvrdou ocel okamžitě zlomí.',
+        en: 'Tiny insect mandibles cannot bite through solid steel.'
+      },
+      'bug_fairy': {
+        cz: 'Víly žijí v přírodě v harmonii s hmyzem a ten jim neublíží.',
+        en: 'Fairies live in harmony with forest insects and are unharmed by them.'
+      },
+
+      // ROCK
+      'rock_fire': {
+        cz: 'Kameny snadno udusí ohniště a zablokují plameny.',
+        en: 'Rocks smother campfires and block spreading flames.'
+      },
+      'rock_ice': {
+        cz: 'Těžký balvan roztříští křehký led na kousky.',
+        en: 'Heavy boulders smash brittle ice into shards.'
+      },
+      'rock_fighting': {
+        cz: 'Bojovník je vycvičený k tomu, aby kameny rozbíjel.',
+        en: 'Trained fighters are conditioned to break stones apart.'
+      },
+      'rock_ground': {
+        cz: 'Kámen je jen součástí země – půda ho snadno pohltí.',
+        en: 'Rock is just part of the earth; the ground absorbs it easily.'
+      },
+      'rock_flying': {
+        cz: '„Zabít dvě mouchy (ptáky) jednou ranou (kamenem)“ – vržený kámen srazí ptáka z oblohy.',
+        en: '“Killing two birds with one stone”—a thrown rock knocks birds out of the sky.'
+      },
+      'rock_bug': {
+        cz: 'Těžký kámen drobného brouka okamžitě rozdrtí.',
+        en: 'A heavy falling rock effortlessly squashes small bugs.'
+      },
+      'rock_steel': {
+        cz: 'Kámen je měkčí než ocel – o kovový pancíř se jen otupí.',
+        en: 'Stone is softer than forged steel and chips against metal armor.'
+      },
+
+      // GHOST
+      'ghost_normal': {
+        cz: 'Duchové nemohou zasáhnout hmotný svět a obyčejní lidé nevěří na duchy.',
+        en: 'Ghosts are intangible to ordinary things, and normal people don’t believe in ghosts.'
+      },
+      'ghost_psychic': {
+        cz: 'Strach z nadpřirozena a duchů dokáže vyděsit a ochromit lidskou mysl.',
+        en: 'Fear of the supernatural and hauntings overwhelms the human mind.'
+      },
+      'ghost_ghost': {
+        cz: 'Pouze nadpřirozená bytost dokáže skutečně zasáhnout jiného ducha.',
+        en: 'Only spectral energy can truly touch and harm another ghost.'
+      },
+      'ghost_dark': {
+        cz: 'Temnota a zlo jsou pro duchy přirozeným prostředím, ve kterém nezpůsobí škodu.',
+        en: 'Darkness and shadows are a ghost’s natural domain, offering no advantage.'
+      },
+
+      // DRAGON
+      'dragon_dragon': {
+        cz: 'Draci jsou tak mocní, že jim dokáže ublížit jen jiný drak.',
+        en: 'Dragons are so mighty that it takes another dragon to take one down.'
+      },
+      'dragon_steel': {
+        cz: 'Rytíři v ocelovém brnění odolávají dračím drápům a tesákům.',
+        en: 'Knights in shining steel armor withstand dragon claws and fangs.'
+      },
+      'dragon_fairy': {
+        cz: 'V pohádkách víly a čistá magie vždy zbaví draky jejich moci.',
+        en: 'In fairy tales, pure magic and fairies always tame or defeat dragons.'
+      },
+
+      // DARK
+      'dark_fighting': {
+        cz: 'Čestný bojovník nenechá zákeřné a nečisté triky projít.',
+        en: 'Disciplined fighters see right through dirty tricks and underhanded tactics.'
+      },
+      'dark_psychic': {
+        cz: 'Zákeřný útok ze zálohy a strach zcela rozhodí psychické soustředění.',
+        en: 'Ambush tactics and fear shatter mental concentration.'
+      },
+      'dark_ghost': {
+        cz: 'Temná magie a zlé síly dokážou ovládnout i duchy.',
+        en: 'Dark magic and sinister forces can banish or control spirits.'
+      },
+      'dark_dark': {
+        cz: 'Zlo zlu neublíží – v temnotě jsou si rovni.',
+        en: 'Villains recognize each other’s tricks—darkness barely hurts darkness.'
+      },
+      'dark_fairy': {
+        cz: 'Světlo, dobro a pohádková kouzla víl vždy zaženou temnotu.',
+        en: 'Light, purity, and fairy magic always banish the shadows.'
+      },
+
+      // STEEL
+      'steel_fire': {
+        cz: 'Oheň kov rozžhaví a oslabí jeho pevnost.',
+        en: 'Fire heats up metal and weakens its structural strength.'
+      },
+      'steel_water': {
+        cz: 'Voda způsobuje rezivění kovu a tlumí nárazy.',
+        en: 'Water rusts metal and cushions heavy metallic impacts.'
+      },
+      'steel_electric': {
+        cz: 'Kov je vodič, který elektřinu jen propustí dál bez poškození.',
+        en: 'Metal conducts electricity away without taking damage.'
+      },
+      'steel_ice': {
+        cz: 'Ocelové sekery a cepíny snadno rozsekají i tlustý led.',
+        en: 'Steel ice picks and axes cleave right through thick ice.'
+      },
+      'steel_rock': {
+        cz: 'Ocelové krumpáče a kladiva rozbijí i tu nejtvrdší skálu.',
+        en: 'Steel pickaxes and hammers shatter the toughest rocks.'
+      },
+      'steel_steel': {
+        cz: 'Ocel narazí na ocel – oba kovy jsou stejně tvrdé.',
+        en: 'Steel meets steel—both metals are equally hard.'
+      },
+      'steel_fairy': {
+        cz: 'Ve starých legendách studené železo odpuzuje víly a ruší jejich kouzla.',
+        en: 'In folklore, cold iron repels fairies and disrupts their magic.'
+      },
+
+      // FAIRY
+      'fairy_fire': {
+        cz: 'Oheň dokáže spálit i kouzelný les a vílí křídla.',
+        en: 'Wildfire burns enchanted forests and delicate fairy wings.'
+      },
+      'fairy_fighting': {
+        cz: 'Kouzla a hravost víl snadno přelstí hrubou sílu bojovníka.',
+        en: 'Playful magic and charms easily outwit brute physical strength.'
+      },
+      'fairy_poison': {
+        cz: 'Znečištění a jedy ničí čistou přírodu, ze které víly čerpají sílu.',
+        en: 'Toxins and pollution taint the pure nature fairies draw power from.'
+      },
+      'fairy_dragon': {
+        cz: 'V každé pohádce dobro a vílí magie porazí mocného draka.',
+        en: 'In every fairy tale, magic and virtue triumph over mighty dragons.'
+      },
+      'fairy_dark': {
+        cz: 'Čisté světlo a kouzla víl rozptýlí temnotu a zlé úmysly.',
+        en: 'Radiant fairy light dispels darkness and evil intentions.'
+      },
+      'fairy_steel': {
+        cz: 'Železo a moderní průmysl vytlačují přírodu a oslabují vílí magii.',
+        en: 'Cold iron and industrialization drive away nature and weaken fairy magic.'
+      }
+    };
+
+    // =========================================================================
+    // 5. POMOCNÉ FUNKCE PRO ZÍSKÁNÍ DAT
+    // =========================================================================
+    function getType(id) {
+      return TYPES.find(t => t.id === id);
+    }
+
+    function getTypeName(typeObj) {
+      return currentLang === 'cz' ? typeObj.cz : typeObj.en;
+    }
+
+    function getEffectiveness(atkId, defId) {
+      const key = `${atkId}_${defId}`;
+      return Object.prototype.hasOwnProperty.call(EFFECTIVENESS, key) ? EFFECTIVENESS[key] : 1;
+    }
+
+    function getMnemonic(atkId, defId) {
+      const key = `${atkId}_${defId}`;
+      if (MNEMONICS[key]) {
+        return MNEMONICS[key][currentLang];
+      }
+      const atk = getType(atkId);
+      const def = getType(defId);
+      return I18N[currentLang].neutralText(getTypeName(atk), getTypeName(def).toLowerCase());
+    }
+
+    function formatMultiplier(mult) {
+      if (mult === 2) return '2×';
+      if (mult === 4) return '4×';
+      if (mult === 0.5) return '½×';
+      if (mult === 0.25) return '¼×';
+      if (mult === 0) return '0×';
+      return '1×';
+    }
+
+    function getCellStyle(mult) {
+      const t = I18N[currentLang];
+      if (mult === 2 || mult === 4) {
+        return {
+          bg: 'bg-emerald-500 text-white font-extrabold shadow-inner',
+          badgeBg: 'bg-emerald-500 text-white',
+          label: mult === 4 ? t.label4 : t.label2
+        };
+      }
+      if (mult === 0.5 || mult === 0.25) {
+        return {
+          bg: 'bg-rose-500/90 text-white font-bold',
+          badgeBg: 'bg-rose-500 text-white',
+          label: mult === 0.25 ? t.label025 : t.label05
+        };
+      }
+      if (mult === 0) {
+        return {
+          bg: 'bg-slate-800 text-slate-200 dark:bg-slate-950 dark:text-slate-300 font-extrabold border border-slate-700',
+          badgeBg: 'bg-slate-800 text-white dark:bg-slate-700',
+          label: t.label0
+        };
+      }
+      return {
+        bg: 'bg-white dark:bg-slate-900 text-slate-400 dark:text-slate-600 font-normal',
+        badgeBg: 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200',
+        label: t.label1
+      };
+    }
+
+    function renderTypePill(type, small = false) {
+      const name = getTypeName(type);
+      return `
+        <span class="inline-flex items-center gap-1 ${small ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'} rounded-lg font-bold shadow-sm"
+              style="background-color: ${type.color}; color: ${type.text};">
+          <span>${type.icon}</span>
+          <span>${name}</span>
+        </span>
+      `;
+    }
+
+    // =========================================================================
+    // 6. VYKRESLENÍ MATICE 18×18
+    // =========================================================================
+    const matrixTable = document.getElementById('type-matrix');
+    let lockedRow = null;
+    let lockedCol = null;
+    let currentFilter = 'all';
+
+    function buildMatrix() {
+      const t = I18N[currentLang];
+      let html = '<thead><tr>';
+
+      // Rohová buňka
+      html += `
+        <th class="sticky-corner bg-slate-100 dark:bg-slate-800 p-2 border-b border-r border-slate-200 dark:border-slate-700 text-[10px] leading-tight text-slate-500 dark:text-slate-400 min-w-[118px]">
+          <div class="text-right text-indigo-600 dark:text-indigo-400 font-bold">${t.cornerDef}</div>
+          <div class="text-left text-rose-600 dark:text-rose-400 font-bold mt-0.5">${t.cornerAtk}</div>
+        </th>
+      `;
+
+      // Hlavičky sloupců (Bránící se typy)
+      TYPES.forEach(def => {
+        const defName = getTypeName(def);
+        const subName = currentLang === 'cz' ? def.en : def.cz;
+        const shortName = defName.length > 5 ? defName.slice(0, 4) + '.' : defName;
+        html += `
+          <th data-col="${def.id}" title="${defName} (${subName})"
+              class="col-header cursor-pointer bg-slate-100 dark:bg-slate-800 p-1.5 border-b border-r border-slate-200 dark:border-slate-700 min-w-[56px] transition-transform">
+            <div class="flex flex-col items-center justify-center gap-0.5 py-1 px-1 rounded-lg shadow-sm"
+                 style="background-color: ${def.color}; color: ${def.text};">
+              <span class="text-sm leading-none">${def.icon}</span>
+              <span class="text-[10px] font-extrabold tracking-tight leading-none">${shortName}</span>
+            </div>
+            <div class="text-[9px] text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-[52px]">${subName}</div>
+          </th>
+        `;
+      });
+      html += '</tr></thead><tbody>';
+
+      // Řádky (Útočící typy)
+      TYPES.forEach(atk => {
+        const atkName = getTypeName(atk);
+        const subName = currentLang === 'cz' ? atk.en : atk.cz;
+        html += `<tr data-row="${atk.id}">`;
+        html += `
+          <th data-row="${atk.id}" title="${atkName} (${subName})"
+              class="row-header sticky-col cursor-pointer bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 border-b border-r border-slate-200 dark:border-slate-700 text-left transition-transform">
+            <div class="flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg shadow-sm"
+                 style="background-color: ${atk.color}; color: ${atk.text};">
+              <span class="text-xs font-extrabold truncate">${atk.icon} ${atkName}</span>
+            </div>
+          </th>
+        `;
+
+        // Buňky efektivity
+        TYPES.forEach(def => {
+          const mult = getEffectiveness(atk.id, def.id);
+          const style = getCellStyle(mult);
+          const text = mult === 0 ? '🛡️0×' : (mult === 1 ? '·' : formatMultiplier(mult));
+          const opacityStyle = (currentFilter === 'all' || String(mult) === currentFilter) ? '1' : '0.15';
+
+          html += `
+            <td data-atk="${atk.id}" data-def="${def.id}" data-mult="${mult}"
+                style="opacity: ${opacityStyle};"
+                class="matrix-cell cursor-pointer border-b border-r border-slate-200/80 dark:border-slate-800 p-1.5 text-xs sm:text-sm transition-all duration-100 ${style.bg}">
+              ${text}
+            </td>
+          `;
+        });
+
+        html += '</tr>';
+      });
+
+      html += '</tbody>';
+      matrixTable.innerHTML = html;
+      attachMatrixEvents();
+      applyHighlights();
+    }
+
+    // =========================================================================
+    // 7. ROZKLIKATELNÁ BUBLINKA (POPOVER) – LOGIKA A POZICOVÁNÍ
+    // =========================================================================
+    const popover = document.getElementById('click-popover');
+    const popoverBackdrop = document.getElementById('popover-backdrop');
+    const popHeader = document.getElementById('pop-header');
+    const popMultBadge = document.getElementById('pop-mult-badge');
+    const popMultLabel = document.getElementById('pop-mult-label');
+    const popMnemonic = document.getElementById('pop-mnemonic');
+    const popFooter = document.getElementById('pop-footer');
+    const popSwapBtn = document.getElementById('pop-swap-btn');
+    const popSwapLabel = document.getElementById('pop-swap-label');
+    const popCloseBtn = document.getElementById('pop-close');
+
+    // Stav aktuálně otevřené bublinky (pro okamžitý překlad při změně CZ/EN nebo prohození)
+    let activePopoverState = null;
+
+    function openPopover(anchorEl, state) {
+      activePopoverState = state;
+      renderPopoverContent();
+
+      // Zvýraznění aktivní buňky v tabulce
+      document.querySelectorAll('.cell-active').forEach(el => el.classList.remove('cell-active'));
+      if (state.mode === 'matrix') {
+        const cell = document.querySelector(`.matrix-cell[data-atk="${state.atkId}"][data-def="${state.def1Id}"]`);
+        if (cell) cell.classList.add('cell-active');
+        lockedRow = state.atkId;
+        lockedCol = state.def1Id;
+        applyHighlights();
+      }
+
+      popover.classList.remove('hidden', 'popover-animate');
+      popoverBackdrop.classList.remove('hidden');
+      void popover.offsetWidth; // restart animace
+      popover.classList.add('popover-animate');
+
+      positionPopover(anchorEl);
+    }
+
+    function renderPopoverContent() {
+      if (!activePopoverState) return;
+      const t = I18N[currentLang];
+      popSwapLabel.textContent = t.swapBtn;
+
+      if (activePopoverState.mode === 'matrix') {
+        const { atkId, def1Id } = activePopoverState;
+        const atk = getType(atkId);
+        const def = getType(def1Id);
+        const mult = getEffectiveness(atkId, def1Id);
+        const style = getCellStyle(mult);
+        const mnemonic = getMnemonic(atkId, def1Id);
+
+        popHeader.innerHTML = `
+          ${renderTypePill(atk)}
+          <span class="text-slate-400 font-extrabold">➔</span>
+          ${renderTypePill(def)}
+        `;
+        popMultBadge.className = `px-3 py-1 rounded-xl text-sm font-extrabold shadow-sm ${style.badgeBg}`;
+        popMultBadge.textContent = formatMultiplier(mult);
+        popMultLabel.textContent = style.label;
+        popMnemonic.textContent = mnemonic;
+        popFooter.classList.remove('hidden');
+      } else if (activePopoverState.mode === 'calc') {
+        const { atkId, def1Id, def2Id } = activePopoverState;
+        const atk = getType(atkId);
+        const def1 = getType(def1Id);
+        const def2 = def2Id ? getType(def2Id) : null;
+
+        const m1 = getEffectiveness(atkId, def1.id);
+        const m2 = def2 ? getEffectiveness(atkId, def2.id) : 1;
+        const total = m1 * m2;
+        const style = getCellStyle(total);
+
+        popHeader.innerHTML = `
+          ${renderTypePill(atk)}
+          <span class="text-slate-400 font-extrabold">➔</span>
+          ${renderTypePill(def1)}
+          ${def2 ? renderTypePill(def2) : ''}
+        `;
+        popMultBadge.className = `px-3 py-1 rounded-xl text-sm font-extrabold shadow-sm ${style.badgeBg}`;
+        popMultBadge.textContent = formatMultiplier(total);
+        popMultLabel.textContent = style.label;
+
+        let html = `<p>${def2 ? `• <strong>${t.againstPrefix} ${getTypeName(def1)} (${formatMultiplier(m1)}):</strong> ` : ''}${getMnemonic(atkId, def1.id)}</p>`;
+        if (def2) {
+          html += `<p class="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">• <strong>${t.againstPrefix} ${getTypeName(def2)} (${formatMultiplier(m2)}):</strong> ${getMnemonic(atkId, def2.id)}</p>`;
+        }
+        popMnemonic.innerHTML = html;
+
+        // Tlačítko prohození zobrazíme jen u jednoho typu obránce
+        if (!def2) {
+          popFooter.classList.remove('hidden');
+        } else {
+          popFooter.classList.add('hidden');
+        }
+      }
+    }
+
+    function positionPopover(anchorEl) {
+      const isMobile = window.innerWidth < 640;
+      const popRect = popover.getBoundingClientRect();
+
+      if (isMobile || !anchorEl) {
+        // Na mobilu vycentrujeme kartu pohodlně uprostřed obrazovky
+        popover.style.left = `${Math.max(16, (window.innerWidth - popRect.width) / 2)}px`;
+        popover.style.top = `${Math.max(24, (window.innerHeight - popRect.height) / 2)}px`;
+        return;
+      }
+
+      const rect = anchorEl.getBoundingClientRect();
+      const margin = 12;
+      let left = rect.right + margin;
+      let top = rect.top - 10;
+
+      // Pokud se nevejde vpravo, dáme ji vlevo od buňky
+      if (left + popRect.width > window.innerWidth - margin) {
+        left = rect.left - popRect.width - margin;
+      }
+      // Pokud se nevejde ani vlevo, vycentrujeme horizontálně pod/nad buňku
+      if (left < margin) {
+        left = Math.max(margin, Math.min(window.innerWidth - popRect.width - margin, rect.left + rect.width / 2 - popRect.width / 2));
+        top = rect.bottom + margin;
+      }
+
+      // Ošetření spodního a horního okraje obrazovky
+      if (top + popRect.height > window.innerHeight - margin) {
+        top = window.innerHeight - popRect.height - margin;
+      }
+      if (top < margin) {
+        top = margin;
+      }
+
+      popover.style.left = `${left}px`;
+      popover.style.top = `${top}px`;
+    }
+
+    function closePopover() {
+      popover.classList.add('hidden');
+      popoverBackdrop.classList.add('hidden');
+      document.querySelectorAll('.cell-active').forEach(el => el.classList.remove('cell-active'));
+      activePopoverState = null;
+    }
+
+    // Prohození Útočník <-> Obránce přímo uvnitř bublinky
+    popSwapBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!activePopoverState) return;
+      const { mode, atkId, def1Id } = activePopoverState;
+
+      if (mode === 'matrix') {
+        const newCell = document.querySelector(`.matrix-cell[data-atk="${def1Id}"][data-def="${atkId}"]`);
+        openPopover(newCell, { mode: 'matrix', atkId: def1Id, def1Id: atkId, def2Id: null });
+      } else if (mode === 'calc') {
+        selectedDef1 = atkId;
+        selectedDef2 = null;
+        renderCalculatorSelectors();
+        renderCalculatorResults();
+        const newBtn = document.querySelector(`.calc-atk-btn[data-calc-atk="${def1Id}"]`);
+        openPopover(newBtn, { mode: 'calc', atkId: def1Id, def1Id: atkId, def2Id: null });
+      }
+    });
+
+    popCloseBtn.addEventListener('click', closePopover);
+    popoverBackdrop.addEventListener('click', closePopover);
+
+    // Zavření bublinky kliknutím mimo ni nebo klávesou Escape
+    document.addEventListener('click', (e) => {
+      if (!activePopoverState) return;
+      if (popover.contains(e.target)) return;
+      if (e.target.closest('.matrix-cell') || e.target.closest('.calc-atk-btn')) return;
+      closePopover();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && activePopoverState) {
+        closePopover();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (activePopoverState) {
+        closePopover();
+      }
+    });
+
+    // =========================================================================
+    // 8. UDÁLOSTI MATICE (HOVER KŘÍŽ + KLIKNUTÍ PRO POPOVER)
+    // =========================================================================
+    function applyHighlights(hoverAtk = null, hoverDef = null) {
+      const activeAtk = hoverAtk || lockedRow;
+      const activeDef = hoverDef || lockedCol;
+
+      document.querySelectorAll('.matrix-cell').forEach(cell => {
+        const r = cell.dataset.atk;
+        const c = cell.dataset.def;
+        cell.classList.toggle('highlight-row', Boolean(activeAtk && r === activeAtk));
+        cell.classList.toggle('highlight-col', Boolean(activeDef && c === activeDef));
+      });
+
+      document.querySelectorAll('.row-header').forEach(th => {
+        th.classList.toggle('highlight-header', Boolean(activeAtk && th.dataset.row === activeAtk));
+      });
+
+      document.querySelectorAll('.col-header').forEach(th => {
+        th.classList.toggle('highlight-header', Boolean(activeDef && th.dataset.col === activeDef));
+      });
+    }
+
+    function attachMatrixEvents() {
+      document.querySelectorAll('.matrix-cell').forEach(cell => {
+        // Hover pouze jemně zvýrazní řádek a sloupec (neotevírá bublinku)
+        cell.addEventListener('mouseenter', () => {
+          applyHighlights(cell.dataset.atk, cell.dataset.def);
+        });
+
+        cell.addEventListener('mouseleave', () => {
+          applyHighlights(null, null);
+        });
+
+        // Kliknutí otevře rozklikatelnou bublinku
+        cell.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const { atk, def } = cell.dataset;
+          openPopover(cell, {
+            mode: 'matrix',
+            atkId: atk,
+            def1Id: def,
+            def2Id: null
+          });
+        });
+      });
+
+      // Kliknutí na hlavičku řádku uzamkne útočníka
+      document.querySelectorAll('.row-header').forEach(th => {
+        th.addEventListener('click', () => {
+          const r = th.dataset.row;
+          lockedRow = (lockedRow === r) ? null : r;
+          applyHighlights();
+        });
+      });
+
+      // Kliknutí na hlavičku sloupce uzamkne obránce
+      document.querySelectorAll('.col-header').forEach(th => {
+        th.addEventListener('click', () => {
+          const c = th.dataset.col;
+          lockedCol = (lockedCol === c) ? null : c;
+          applyHighlights();
+        });
+      });
+    }
+
+    document.getElementById('reset-focus').addEventListener('click', () => {
+      lockedRow = null;
+      lockedCol = null;
+      applyHighlights();
+      closePopover();
+    });
+
+    // Filtrování hodnot v matici (Vše / 2× / ½× / 0×)
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentFilter = btn.dataset.filter;
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          b.classList.remove('ring-2', 'ring-indigo-500');
+        });
+        btn.classList.add('ring-2', 'ring-indigo-500');
+
+        document.querySelectorAll('.matrix-cell').forEach(cell => {
+          const m = cell.dataset.mult;
+          cell.style.opacity = (currentFilter === 'all' || m === currentFilter) ? '1' : '0.15';
+        });
+      });
+    });
+
+    // =========================================================================
+    // 9. REŽIM KALKULAČKY OBRÁNCE (1 NEBO 2 TYPY)
+    // =========================================================================
+    let selectedDef1 = 'fire';
+    let selectedDef2 = null;
+
+    const calcType1Grid = document.getElementById('calc-type1-grid');
+    const calcType2Grid = document.getElementById('calc-type2-grid');
+    const calcType2Status = document.getElementById('calc-type2-status');
+    const calcResults = document.getElementById('calc-results');
+
+    function renderCalculatorSelectors() {
+      const t = I18N[currentLang];
+      calcType1Grid.innerHTML = '';
+      calcType2Grid.innerHTML = '';
+
+      TYPES.forEach(typeObj => {
+        const label = getTypeName(typeObj);
+
+        // 1. typ
+        const btn1 = document.createElement('button');
+        const isSel1 = selectedDef1 === typeObj.id;
+        btn1.className = `px-2 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition ${
+          isSel1 ? 'ring-2 ring-offset-2 ring-indigo-500 dark:ring-offset-slate-900 scale-105 shadow-md' : 'opacity-80 hover:opacity-100'
+        }`;
+        btn1.style.backgroundColor = typeObj.color;
+        btn1.style.color = typeObj.text;
+        btn1.innerHTML = `<span>${typeObj.icon}</span><span class="truncate">${label}</span>`;
+        btn1.onclick = () => {
+          selectedDef1 = typeObj.id;
+          if (selectedDef2 === typeObj.id) selectedDef2 = null;
+          closePopover();
+          renderCalculatorSelectors();
+          renderCalculatorResults();
+        };
+        calcType1Grid.appendChild(btn1);
+
+        // 2. typ
+        const btn2 = document.createElement('button');
+        const isSel2 = selectedDef2 === typeObj.id;
+        const isDisabled = selectedDef1 === typeObj.id;
+        btn2.disabled = isDisabled;
+        btn2.className = `px-2 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition ${
+          isDisabled ? 'opacity-20 cursor-not-allowed' :
+          isSel2 ? 'ring-2 ring-offset-2 ring-indigo-500 dark:ring-offset-slate-900 scale-105 shadow-md' : 'opacity-75 hover:opacity-100'
+        }`;
+        btn2.style.backgroundColor = typeObj.color;
+        btn2.style.color = typeObj.text;
+        btn2.innerHTML = `<span>${typeObj.icon}</span><span class="truncate">${label}</span>`;
+        btn2.onclick = () => {
+          selectedDef2 = (selectedDef2 === typeObj.id) ? null : typeObj.id;
+          closePopover();
+          renderCalculatorSelectors();
+          renderCalculatorResults();
+        };
+        calcType2Grid.appendChild(btn2);
+      });
+
+      if (selectedDef2) {
+        const t2 = getType(selectedDef2);
+        calcType2Status.innerHTML = t.calcT2Selected(getTypeName(t2));
+      } else {
+        calcType2Status.textContent = t.calcT2None;
+      }
+    }
+
+    function renderCalculatorResults() {
+      const t = I18N[currentLang];
+      const def1 = getType(selectedDef1);
+      const def2 = selectedDef2 ? getType(selectedDef2) : null;
+
+      const buckets = { 4: [], 2: [], 1: [], 0.5: [], 0.25: [], 0: [] };
+
+      TYPES.forEach(atk => {
+        const m1 = getEffectiveness(atk.id, def1.id);
+        const m2 = def2 ? getEffectiveness(atk.id, def2.id) : 1;
+        const total = m1 * m2;
+        buckets[total].push({ atk, total });
+      });
+
+      const sections = [
+        { mult: 4,    title: t.sec4,    color: 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30', badge: 'bg-emerald-600 text-white' },
+        { mult: 2,    title: t.sec2,    color: 'border-emerald-400 bg-emerald-50/40 dark:bg-emerald-950/20', badge: 'bg-emerald-500 text-white' },
+        { mult: 0.5,  title: t.sec05,   color: 'border-rose-400 bg-rose-50/40 dark:bg-rose-950/20',       badge: 'bg-rose-500 text-white' },
+        { mult: 0.25, title: t.sec025,  color: 'border-rose-500 bg-rose-50/70 dark:bg-rose-950/30',       badge: 'bg-rose-700 text-white' },
+        { mult: 0,    title: t.sec0,    color: 'border-slate-500 bg-slate-100 dark:bg-slate-800/60',      badge: 'bg-slate-800 text-white' },
+        { mult: 1,    title: t.sec1,    color: 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900', badge: 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-200' }
+      ];
+
+      let html = `
+        <div class="flex flex-wrap items-center gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+          <span class="text-sm font-semibold text-slate-500">${t.calcDefenderPrefix}</span>
+          ${renderTypePill(def1)}
+          ${def2 ? `<span class="text-slate-400 font-bold">+</span> ${renderTypePill(def2)}` : ''}
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      `;
+
+      sections.forEach(sec => {
+        const items = buckets[sec.mult];
+        if (items.length === 0) return;
+
+        html += `
+          <div class="p-3.5 rounded-xl border-l-4 ${sec.color} shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-xs sm:text-sm font-bold">${sec.title}</h3>
+              <span class="px-2 py-0.5 rounded-md text-xs font-extrabold ${sec.badge}">${formatMultiplier(sec.mult)}</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              ${items.map(item => `
+                <button type="button"
+                        data-calc-atk="${item.atk.id}"
+                        class="calc-atk-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold shadow-sm hover:scale-105 transition"
+                        style="background-color: ${item.atk.color}; color: ${item.atk.text};">
+                  <span>${item.atk.icon}</span>
+                  <span>${getTypeName(item.atk)}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      });
+
+      html += '</div>';
+      calcResults.innerHTML = html;
+
+      // Kliknutí na výsledek v kalkulačce otevře rozklikatelnou bublinku
+      document.querySelectorAll('.calc-atk-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openPopover(btn, {
+            mode: 'calc',
+            atkId: btn.dataset.calcAtk,
+            def1Id: def1.id,
+            def2Id: def2 ? def2.id : null
+          });
+        });
+      });
+    }
+
+    document.getElementById('calc-clear').addEventListener('click', () => {
+      selectedDef1 = 'normal';
+      selectedDef2 = null;
+      closePopover();
+      renderCalculatorSelectors();
+      renderCalculatorResults();
+    });
+
+    // =========================================================================
+    // 10. PŘEPÍNÁNÍ JAZYKA (CZ / EN), REŽIMU A TÉMATU
+    // =========================================================================
+    const langCzBtn = document.getElementById('lang-cz');
+    const langEnBtn = document.getElementById('lang-en');
+
+    function setLanguage(lang) {
+      currentLang = lang;
+      document.documentElement.lang = lang;
+      const t = I18N[lang];
+
+      // Aktualizace vizuálu přepínače CZ / EN
+      if (lang === 'cz') {
+        langCzBtn.className = 'px-2.5 py-1.5 rounded-lg bg-white text-slate-900 shadow transition';
+        langEnBtn.className = 'px-2.5 py-1.5 rounded-lg text-white/85 hover:text-white transition';
+      } else {
+        langEnBtn.className = 'px-2.5 py-1.5 rounded-lg bg-white text-slate-900 shadow transition';
+        langCzBtn.className = 'px-2.5 py-1.5 rounded-lg text-white/85 hover:text-white transition';
+      }
+
+      // Překlad statických textů UI
+      document.getElementById('ui-title').textContent = t.title;
+      document.getElementById('ui-subtitle').textContent = t.subtitle;
+      document.getElementById('btn-mode-matrix').textContent = t.modeMatrix;
+      document.getElementById('btn-mode-calc').textContent = t.modeCalc;
+      document.getElementById('ui-hint-banner').textContent = t.hintBanner;
+      document.getElementById('filter-all').textContent = t.filterAll;
+      document.getElementById('filter-2').textContent = t.filter2;
+      document.getElementById('filter-05').textContent = t.filter05;
+      document.getElementById('filter-0').textContent = t.filter0;
+      document.getElementById('ui-axis-rows').textContent = t.axisRows;
+      document.getElementById('ui-axis-cols').textContent = t.axisCols;
+      document.getElementById('reset-focus').textContent = t.resetFocus;
+      document.getElementById('ui-calc-title').textContent = t.calcTitle;
+      document.getElementById('ui-calc-desc').textContent = t.calcDesc;
+      document.getElementById('calc-clear').textContent = t.calcClear;
+      document.getElementById('ui-calc-t1-label').textContent = t.calcT1Label;
+      document.getElementById('ui-calc-t2-label').textContent = t.calcT2Label;
+      document.getElementById('ui-footer').textContent = t.footer;
+
+      // Překreslení dynamických částí
+      buildMatrix();
+      renderCalculatorSelectors();
+      renderCalculatorResults();
+      if (activePopoverState) {
+        renderPopoverContent();
+      }
+    }
+
+    langCzBtn.addEventListener('click', () => setLanguage('cz'));
+    langEnBtn.addEventListener('click', () => setLanguage('en'));
+
+    // Přepínač režimu Matice vs. Kalkulačka
+    const btnModeMatrix = document.getElementById('btn-mode-matrix');
+    const btnModeCalc = document.getElementById('btn-mode-calc');
+    const viewMatrix = document.getElementById('view-matrix');
+    const viewCalc = document.getElementById('view-calc');
+
+    btnModeMatrix.addEventListener('click', () => {
+      closePopover();
+      viewMatrix.classList.remove('hidden');
+      viewCalc.classList.add('hidden');
+      btnModeMatrix.className = 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow transition';
+      btnModeCalc.className = 'px-3 py-1.5 rounded-lg text-white/85 hover:text-white transition';
+    });
+
+    btnModeCalc.addEventListener('click', () => {
+      closePopover();
+      viewMatrix.classList.add('hidden');
+      viewCalc.classList.remove('hidden');
+      btnModeCalc.className = 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow transition';
+      btnModeMatrix.className = 'px-3 py-1.5 rounded-lg text-white/85 hover:text-white transition';
+    });
+
+    // Tmavý / světlý režim
+    const themeToggle = document.getElementById('theme-toggle');
+    const iconSun = document.getElementById('icon-sun');
+    const iconMoon = document.getElementById('icon-moon');
+
+    function setDarkMode(isDark) {
+      document.documentElement.classList.toggle('dark', isDark);
+      iconSun.classList.toggle('hidden', !isDark);
+      iconMoon.classList.toggle('hidden', isDark);
+    }
+
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    setDarkMode(prefersDark);
+
+    themeToggle.addEventListener('click', () => {
+      setDarkMode(!document.documentElement.classList.contains('dark'));
+    });
+
+    // =========================================================================
+    // 11. INICIALIZACE APLIKACE
+    // =========================================================================
+    setLanguage('cz');
+  </script>
+</body>
+</html>
