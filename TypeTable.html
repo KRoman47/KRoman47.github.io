@@ -48,19 +48,36 @@
       z-index: 30;
     }
 
-    /* Jemné zvýraznění aktivního řádku a sloupce při najetí (hover kříž) */
-    .highlight-row {
-      background-color: rgba(99, 102, 241, 0.14) !important;
-    }
-    .dark .highlight-row {
-      background-color: rgba(129, 140, 248, 0.16) !important;
+    /* Zvýraznění odlišných efektivit (2×, ½×, 0×) v aktivním řádku a sloupci */
+    .highlight-non-neutral {
+      position: relative;
+      z-index: 15;
+      transform: scale(1.06);
+      box-shadow: 0 0 0 2px #6366f1, 0 4px 12px rgba(99, 102, 241, 0.38);
+      filter: brightness(1.06) saturate(1.15);
     }
 
-    .highlight-col {
-      background-color: rgba(99, 102, 241, 0.14) !important;
+    .dark .highlight-non-neutral {
+      box-shadow: 0 0 0 2px #818cf8, 0 4px 14px rgba(129, 140, 248, 0.45);
     }
-    .dark .highlight-col {
-      background-color: rgba(129, 140, 248, 0.16) !important;
+
+    /* Jemné utlumení neaktivních buněk s odlišnou efektivitou, aby vynikly ty v aktivním kříži */
+    .dimmed-non-neutral {
+      opacity: 0.35 !important;
+      filter: saturate(0.75);
+    }
+
+    /* Jasný obrys samotné buňky pod kurzorem */
+    .cell-hover-target {
+      position: relative;
+      z-index: 19;
+      outline: 2.5px solid #4f46e5;
+      outline-offset: -2.5px;
+      transform: scale(1.08);
+    }
+
+    .dark .cell-hover-target {
+      outline-color: #a5b4fc;
     }
 
     .highlight-header {
@@ -1314,12 +1331,25 @@
     function applyHighlights(hoverAtk = null, hoverDef = null) {
       const activeAtk = hoverAtk || lockedRow;
       const activeDef = hoverDef || lockedCol;
+      const hasAxisFocus = Boolean(activeAtk || activeDef);
 
       document.querySelectorAll('.matrix-cell').forEach(cell => {
         const r = cell.dataset.atk;
         const c = cell.dataset.def;
-        cell.classList.toggle('highlight-row', Boolean(activeAtk && r === activeAtk));
-        cell.classList.toggle('highlight-col', Boolean(activeDef && c === activeDef));
+        const mult = cell.dataset.mult;
+        const isNonNeutral = mult !== '1';
+        const inActiveCross = Boolean((activeAtk && r === activeAtk) || (activeDef && c === activeDef));
+        const isHoveredCell = Boolean(hoverAtk && hoverDef && r === hoverAtk && c === hoverDef);
+
+        // Zvýrazníme pouze buňky s efektivitou odlišnou od 1× v aktivním řádku nebo sloupci
+        cell.classList.toggle('highlight-non-neutral', isNonNeutral && inActiveCross);
+
+        // Odlišné efektivity mimo aktivní řádek/sloupec lehce utlumíme (pokud není aktivní jiný filtr)
+        const shouldDim = hasAxisFocus && currentFilter === 'all' && isNonNeutral && !inActiveCross;
+        cell.classList.toggle('dimmed-non-neutral', shouldDim);
+
+        // Jasný obrys buňky přímo pod kurzorem
+        cell.classList.toggle('cell-hover-target', isHoveredCell);
       });
 
       document.querySelectorAll('.row-header').forEach(th => {
